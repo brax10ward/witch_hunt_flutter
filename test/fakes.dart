@@ -1,5 +1,6 @@
 import 'package:witch_hunt_flutter/game/game_store.dart';
-import 'package:witch_hunt_flutter/narrator.dart';
+import 'package:witch_hunt_flutter/narration/line.dart';
+import 'package:witch_hunt_flutter/narration/narrator.dart';
 
 class FakeStore implements GameStore {
   FakeStore([this.saved]);
@@ -22,8 +23,11 @@ class BrokenStore implements GameStore {
 }
 
 class SilentNarrator implements Narrator {
-  final List<String> spoken = [];
+  final List<Line> said = [];
 
   @override
-  Future<void> say(String line) async => spoken.add(line);
+  Future<void> say(Line line) async => said.add(line);
+
+  @override
+  Future<void> hush() async {}
 }

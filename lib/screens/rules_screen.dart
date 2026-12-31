@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:witch_hunt_flutter/drawer.dart';
 import 'package:witch_hunt_flutter/game/tryal_cards.dart';
+import 'package:witch_hunt_flutter/look/paper_page.dart';
+import 'package:witch_hunt_flutter/look/salem.dart';
 
 /// A short reminder of the rules, for settling questions during a game.
 class RulesScreen extends StatelessWidget {
@@ -76,33 +77,39 @@ class RulesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return PaperPage(title: 'Rules', builder: _page);
+  }
+
+  Widget _page(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Rules')),
-      drawer: const MainDrawer(),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          for (final (String title, List<String> points) in _sections) ...[
-            Text(title, style: textTheme.titleLarge),
-            const SizedBox(height: 8),
-            for (final String point in points)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(point, style: textTheme.bodyLarge),
-              ),
-            const SizedBox(height: 16),
-          ],
-          Text('Tryal cards to deal', style: textTheme.titleLarge),
-          const _DealTable(),
-          const SizedBox(height: 16),
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        for (final (String title, List<String> points) in _sections) ...[
           Text(
-            'This is a reminder based on the 3rd edition. Your rulebook has the final say.',
-            style: textTheme.bodySmall,
+            title,
+            style: textTheme.titleLarge!.copyWith(color: Salem.blood),
           ),
+          const SizedBox(height: 4),
+          for (final String point in points)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(point, style: textTheme.bodyLarge),
+            ),
+          const SizedBox(height: 14),
         ],
-      ),
+        Text(
+          'Tryal cards to deal',
+          style: textTheme.titleLarge!.copyWith(color: Salem.blood),
+        ),
+        const _DealTable(),
+        const SizedBox(height: 16),
+        Text(
+          'This is a reminder based on the 3rd edition. Your rulebook has the final say.',
+          style: textTheme.bodySmall!.copyWith(fontStyle: FontStyle.italic),
+        ),
+      ],
     );
   }
 }
@@ -123,7 +130,9 @@ class _DealTable extends StatelessWidget {
     );
 
     return Table(
-      border: const TableBorder(horizontalInside: BorderSide(width: .3)),
+      border: const TableBorder(
+        horizontalInside: BorderSide(width: .5, color: Salem.fadedInk),
+      ),
       defaultVerticalAlignment: TableCellVerticalAlignment.bottom,
       children: [
         row(const [

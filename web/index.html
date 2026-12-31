@@ -8,9 +8,13 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A moderator companion for games of Salem 1692.">
 
+  <!-- Lets the pages reach under the notch. The app keeps its content clear. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0c0a">
+
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Witch Hunt">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -19,8 +23,26 @@
 
   <title>Witch Hunt</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #0e0c0a; }
+    #loading {
+      position: fixed; inset: 0; display: grid; place-content: center;
+      color: #b3a78e; font: italic 20px Georgia, serif; text-align: center;
+      transition: opacity .5s; pointer-events: none;
+    }
+    #loading.done { opacity: 0; }
+  </style>
 </head>
 <body>
+  <div id="loading">Lighting the candles…</div>
+  <script>
+    window.addEventListener('flutter-first-frame', () => {
+      const loading = document.getElementById('loading');
+      loading.classList.add('done');
+      setTimeout(() => loading.remove(), 600);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
   <script>
     // Keeps a copy of the app on the device so that it opens without internet.

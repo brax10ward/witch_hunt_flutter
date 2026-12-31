@@ -102,6 +102,33 @@ void main() {
     });
   });
 
+  group('the Dawn', () {
+    test('is done once the Black Cat is given, and stays done', () {
+      final game = gameWith(['Abigail', 'Giles']);
+      expect(game.hasDawned, isFalse);
+      game.finishDawn(game.players[0]);
+      expect(game.blackCat?.name, 'Abigail');
+
+      game.setOut(game.players[0], isOut: true);
+      expect(game.blackCat, isNull);
+      expect(game.hasDawned, isTrue);
+    });
+
+    test('can be run again', () {
+      final game = gameWith(['Abigail', 'Giles']);
+      game.finishDawn(game.players[0]);
+      game.restartDawn();
+      expect(game.hasDawned, isFalse);
+      expect(game.blackCat, isNull);
+    });
+
+    test('is assumed for games saved before it was recorded', () async {
+      const saved =
+          '{"version":1,"nextId":2,"players":[{"id":1,"name":"A","out":false}],"blackCat":1,"constable":true}';
+      expect((await Game.load(FakeStore(saved))).hasDawned, isTrue);
+    });
+  });
+
   test('a new game keeps the players and clears everything else', () {
     final game = gameWith(['Abigail', 'Giles', 'Tituba']);
     game.setOut(game.players[2], isOut: true);
@@ -115,6 +142,7 @@ void main() {
     expect(game.blackCat, isNull);
     expect(game.attack, isNull);
     expect(game.hasConstable, isTrue);
+    expect(game.hasDawned, isFalse);
   });
 
   group('saving', () {
@@ -123,6 +151,7 @@ void main() {
       final game = gameWith(['Abigail', 'Giles', 'Tituba'], store: store);
       game.setOut(game.players[2], isOut: true);
       game.giveBlackCat(game.players[0]);
+      game.finishDawn(game.players[0]);
       game.hasConstable = false;
       game.startConfessions(victim: game.players[1], saved: game.players[0]);
 
@@ -133,6 +162,7 @@ void main() {
       expect(restored.attack?.victim.name, 'Giles');
       expect(restored.attack?.saved?.name, 'Abigail');
       expect(restored.hasConstable, isFalse);
+      expect(restored.hasDawned, isTrue);
 
       restored.addPlayer('Cotton');
       expect(restored.players.map((p) => p.id).toSet(), hasLength(4));

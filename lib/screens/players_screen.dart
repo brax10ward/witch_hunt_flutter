@@ -1,10 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:witch_hunt_flutter/drawer.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/game/player.dart';
+import 'package:witch_hunt_flutter/look/paper_page.dart';
+import 'package:witch_hunt_flutter/look/salem.dart';
 
+/// The names of everyone playing, as a written list.
 class PlayersScreen extends StatelessWidget {
   const PlayersScreen({super.key});
 
@@ -12,70 +13,70 @@ class PlayersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Game game = context.watch<Game>();
+    return PaperPage(
+      title: 'Townsfolk',
+      builder: (context) {
+        final List<Player> players = context.watch<Game>().players;
 
-    return Scaffold(
-      appBar: AppBar(
-        actions: [
-          IconButton(
-            onPressed: FocusScope.of(context).unfocus,
-            icon: const Icon(Icons.check),
-            tooltip: 'Close the keyboard',
-          ),
-        ],
-        title: const Text('Players'),
-      ),
-      body: Column(
-        children: [
-          const Material(color: Colors.white, child: AddPlayerField()),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final Player player in game.players)
-                  _PlayerRow(key: ValueKey(player.id), player: player),
-              ],
+        return Column(
+          children: [
+            const AddPlayerField(),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.only(bottom: 24),
+                itemCount: players.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, color: Color(0x666B5638)),
+                itemBuilder: (_, i) => _PlayerRow(
+                  key: ValueKey(players[i].id),
+                  number: i + 1,
+                  player: players[i],
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-      drawer: const MainDrawer(),
+          ],
+        );
+      },
     );
   }
 }
 
 class _PlayerRow extends StatelessWidget {
-  const _PlayerRow({super.key, required this.player});
+  const _PlayerRow({super.key, required this.number, required this.player});
 
+  final int number;
   final Player player;
 
   @override
   Widget build(BuildContext context) {
-    final Game game = context.read<Game>();
+    final TextTheme text = Theme.of(context).textTheme;
 
-    return ListTile(
-      title: Text(
-        player.name,
-        style: player.isOut
-            ? const TextStyle(
-                color: Colors.black45,
-                decoration: TextDecoration.lineThrough,
-              )
-            : null,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextButton(
-            onPressed: () => game.setOut(player, isOut: !player.isOut),
-            child: Text(player.isOut ? 'Bring back' : 'Mark dead'),
+    return Row(
+      children: [
+        SizedBox(
+          width: 34,
+          child: Text(
+            '$number.',
+            style: text.bodyLarge!.copyWith(color: Salem.fadedInk),
           ),
-          IconButton(
-            onPressed: () => game.removePlayer(player),
-            icon: const Icon(CupertinoIcons.xmark_circle_fill),
-            tooltip: 'Remove ${player.name}',
+        ),
+        Expanded(
+          child: Text(
+            player.name,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodyLarge!.copyWith(
+              fontSize: 24,
+              color: player.isOut ? Salem.fadedInk : null,
+              decoration: player.isOut ? TextDecoration.lineThrough : null,
+            ),
           ),
-        ],
-      ),
+        ),
+        TextButton(
+          onPressed: () => context.read<Game>().removePlayer(player),
+          child: Text('Remove', semanticsLabel: 'Remove ${player.name}'),
+        ),
+      ],
     );
   }
 }
@@ -99,7 +100,8 @@ class _AddPlayerFieldState extends State<AddPlayerField> {
     super.dispose();
   }
 
-  void add(String name) {
+  void add() {
+    final String name = controller.text;
     final NameProblem? problem = context.read<Game>().addPlayer(name);
     setState(() {
       error = problem == NameProblem.taken
@@ -112,23 +114,22 @@ class _AddPlayerFieldState extends State<AddPlayerField> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: TextField(
-        controller: controller,
-        decoration: InputDecoration(
-          hintText: 'Add Player',
-          errorText: error,
-          errorMaxLines: 2,
-        ),
-        focusNode: focusNode,
-        onChanged: (_) {
-          if (error != null) setState(() => error = null);
-        },
-        onSubmitted: add,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.send,
+    return TextField(
+      controller: controller,
+      focusNode: focusNode,
+      style: Theme.of(context).textTheme.bodyLarge!.copyWith(fontSize: 24),
+      decoration: InputDecoration(
+        hintText: 'Write a name',
+        errorText: error,
+        errorMaxLines: 2,
+        suffixIcon: TextButton(onPressed: add, child: const Text('Add')),
       ),
+      onChanged: (_) {
+        if (error != null) setState(() => error = null);
+      },
+      onSubmitted: (_) => add(),
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.done,
     );
   }
 }

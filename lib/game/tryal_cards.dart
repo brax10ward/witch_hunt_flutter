@@ -10,6 +10,15 @@ class TryalCards {
 
   int get perPlayer => (notWitch + witch + constable) ~/ players;
 
+  /// The cards for this many players, or null if the game can't be played
+  /// with that many.
+  static TryalCards? forPlayers(int count) {
+    for (final cards in all) {
+      if (cards.players == count) return cards;
+    }
+    return null;
+  }
+
   static const List<TryalCards> all = [
     TryalCards._(4, 18, 1),
     TryalCards._(5, 23, 1),

@@ -18,6 +18,7 @@ class Game extends ChangeNotifier {
   final List<Player> _players = [];
   int _nextId = 1;
   int? _blackCatId;
+  bool _hasDawned = false;
   bool _hasConstable = true;
   ({int victim, int? saved})? _attack;
 
@@ -26,6 +27,9 @@ class Game extends ChangeNotifier {
 
   /// The player with the Black Cat in front of them.
   Player? get blackCat => _find(_blackCatId);
+
+  /// Whether the Dawn has been played. It only happens once a game.
+  bool get hasDawned => _hasDawned;
 
   /// Whether the Constable card is still face-down. Once it's revealed, nobody
   /// acts as the Constable at night.
@@ -36,6 +40,8 @@ class Game extends ChangeNotifier {
     _hasConstable = value;
     _changed();
   }
+
+  int get livingCount => _players.where((player) => !player.isOut).length;
 
   /// The night that's waiting for a verdict, if there is one.
   Attack? get attack {
@@ -79,17 +85,23 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
-  void giveBlackCat(Player player) {
-    if (!_players.contains(player)) return;
-    _blackCatId = player.id;
+  /// Moves the Black Cat to a player, or away from everyone.
+  void giveBlackCat(Player? player) {
+    if (player != null && !_players.contains(player)) return;
+    _blackCatId = player?.id;
     _changed();
   }
 
-  /// Takes the Black Cat back, to run the Dawn again.
-  void takeBlackCat() {
-    if (_blackCatId == null) return;
-    _blackCatId = null;
-    _changed();
+  /// Ends the Dawn with the Witches' choice.
+  void finishDawn(Player blackCat) {
+    _hasDawned = true;
+    giveBlackCat(blackCat);
+  }
+
+  /// Goes back to before the Dawn, to run it again.
+  void restartDawn() {
+    _hasDawned = false;
+    giveBlackCat(null);
   }
 
   /// Records what was chosen at night, before anyone confesses.
@@ -120,6 +132,7 @@ class Game extends ChangeNotifier {
       _players[i] = _players[i].copyWith(isOut: false);
     }
     _blackCatId = null;
+    _hasDawned = false;
     _hasConstable = true;
     _attack = null;
     _changed();
@@ -162,6 +175,7 @@ class Game extends ChangeNotifier {
         {'id': player.id, 'name': player.name, 'out': player.isOut},
     ],
     'blackCat': _blackCatId,
+    'dawned': _hasDawned,
     'constable': _hasConstable,
     if (_attack case final attack?)
       'attack': {'victim': attack.victim, 'saved': attack.saved},
@@ -203,6 +217,8 @@ class Game extends ChangeNotifier {
       _nextId = nextId;
       _blackCatId = blackCat;
       _hasConstable = constable;
+      // Games saved before this was added have only the Black Cat to go by.
+      _hasDawned = json['dawned'] == true || blackCat != null;
       if (json case {
         'attack': {'victim': final int victim, 'saved': final int? saved},
       }) {
