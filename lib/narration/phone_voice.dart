@@ -23,6 +23,12 @@ class PhoneVoice implements Voice {
   Future<void> prepare() async => _tts.awaitSpeakCompletion(true);
 
   @override
+  void unlock() {}
+
+  @override
+  Future<void> cue(Line line) async {}
+
+  @override
   Future<void> say(Line line) {
     final Completer<void> done = _line = Completer<void>();
     unawaited(

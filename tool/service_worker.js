@@ -21,14 +21,17 @@ async function sha256(buffer) {
 }
 
 async function download(cache, path, expected) {
-  const response = await fetch(new Request(path, { cache: 'no-cache' }));
+  // Some hosts redirect index.html to its folder, and browsers won't open a
+  // page from a saved redirect. So the folder is what's asked for.
+  const address = path === 'index.html' ? HOME : path;
+  const response = await fetch(new Request(address, { cache: 'no-cache' }));
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   // While a new version is being published, the site can briefly serve files
   // from the old one. Stop here if so; the browser tries again later.
   if ((await sha256(await response.clone().arrayBuffer())) !== expected) {
     throw new Error(`${path}: not from version ${VERSION}`);
   }
-  await cache.put(path === 'index.html' ? HOME : path, response);
+  await cache.put(address, response);
 }
 
 self.addEventListener('install', (event) => {
@@ -62,6 +65,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || !request.url.startsWith(HOME)) return;
+  // Short join addresses are answered by the server.
+  if (/^[a-z]{5}$/i.test(request.url.slice(HOME.length))) return;
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);

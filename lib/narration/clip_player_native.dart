@@ -8,6 +8,12 @@ class PlatformClipPlayer implements ClipPlayer {
       throw UnsupportedError('Recordings only play in the web app so far');
 
   @override
+  void unlock() {}
+
+  @override
+  Future<void> cue(String asset) async {}
+
+  @override
   Future<void> play(String asset) =>
       throw UnsupportedError('Recordings only play in the web app so far');
 

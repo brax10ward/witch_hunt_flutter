@@ -1,7 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:witch_hunt_flutter/game/attack.dart';
-import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/game/player.dart';
 import 'package:witch_hunt_flutter/look/backgrounds.dart';
 import 'package:witch_hunt_flutter/look/hourglass.dart';
@@ -10,59 +7,24 @@ import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/roomy.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
-import 'package:witch_hunt_flutter/screens/verdict.dart';
+import 'package:witch_hunt_flutter/look/running_out.dart';
+import 'package:witch_hunt_flutter/table/game_table.dart';
+import 'package:witch_hunt_flutter/table/host_table.dart';
+import 'package:witch_hunt_flutter/table/scene.dart';
 
 /// The time to confess. Everyone who does, or who has Asylum, is marked here,
 /// so that the game knows what becomes of the victim.
-class Confessions extends StatefulWidget {
-  const Confessions({super.key, required this.attack});
+class ConfessionsPage extends StatelessWidget {
+  const ConfessionsPage({
+    super.key,
+    required this.table,
+    required this.host,
+    required this.scene,
+  });
 
-  static const Duration time = Duration(seconds: 45);
-
-  final Attack attack;
-
-  @override
-  State<Confessions> createState() => _ConfessionsState();
-}
-
-class _ConfessionsState extends State<Confessions>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController sand =
-      AnimationController(
-          vsync: this,
-          duration: Confessions.time,
-          // The countdown is part of the game, not decoration.
-          animationBehavior: AnimationBehavior.preserve,
-        )
-        ..addStatusListener((status) {
-          if (status == AnimationStatus.completed) showVerdict();
-        })
-        ..forward();
-
-  @override
-  void dispose() {
-    sand.dispose();
-    super.dispose();
-  }
-
-  Future<void> showVerdict() async {
-    // From here on the verdict is given once, by whichever came first: the
-    // button or the end of the countdown.
-    sand.stop();
-    final bool? isKilled = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: const Color(0xE60E0C0A),
-      builder: (_) => Verdict(attack: widget.attack),
-    );
-    if (isKilled == null || !mounted) return;
-    // The town is shown first, so that the name is crossed off in plain sight.
-    final Game game = context.read<Game>();
-    final ModalRoute<void>? page = ModalRoute.of(context);
-    Navigator.of(context).pop();
-    await page?.completed;
-    game.finishNight(isKilled: isKilled);
-  }
+  final GameTable table;
+  final HostTable? host;
+  final ConfessionScene scene;
 
   @override
   Widget build(BuildContext context) {
@@ -82,30 +44,33 @@ class _ConfessionsState extends State<Confessions>
   }
 
   Widget _page(BuildContext context) {
-    final Game game = context.read<Game>();
     final TextTheme text = Theme.of(context).textTheme;
-    final Attack attack = widget.attack;
+    final HostTable? host = this.host;
+    final Player? me = table.me;
 
     return Column(
       children: [
         Row(
           children: [
-            AnimatedBuilder(
-              animation: sand,
-              builder: (_, _) => Column(
-                children: [
-                  Hourglass(left: 1 - sand.value, height: 124),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    width: 84,
-                    child: Text(
-                      '${(Confessions.time.inSeconds * (1 - sand.value)).ceil()}',
-                      style: text.titleLarge,
-                      textAlign: TextAlign.center,
-                      semanticsLabel: 'Seconds left',
+            RunningOut(
+              countdown: scene.countdown,
+              builder: (_, passed) => AnimatedBuilder(
+                animation: passed,
+                builder: (_, _) => Column(
+                  children: [
+                    Hourglass(left: 1 - passed.value, height: 124),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: 84,
+                      child: Text(
+                        '${(scene.countdown.total.inSeconds * (1 - passed.value)).ceil()}',
+                        style: text.titleLarge,
+                        textAlign: TextAlign.center,
+                        semanticsLabel: 'Seconds left',
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 18),
@@ -128,7 +93,11 @@ class _ConfessionsState extends State<Confessions>
         ),
         const Print(Woodcut.ornament, height: 24, color: Salem.fadedInk),
         Text(
-          'Tap whoever confesses or has Asylum.',
+          host != null
+              ? 'Tap whoever confesses or has Asylum.'
+              : me == null || me.isOut
+              ? 'Who will confess?'
+              : 'Tap your name if you confess or have Asylum.',
           style: text.bodyLarge,
           textAlign: TextAlign.center,
         ),
@@ -136,28 +105,36 @@ class _ConfessionsState extends State<Confessions>
         Expanded(
           child: NameGrid(
             players: [
-              for (final Player player in game.players)
+              for (final Player player in table.town.players)
                 if (!player.isOut) player,
             ],
             tallest: 66,
             tile: (player) {
-              final bool isSpared = attack.spared.contains(player);
+              final bool isSpared = scene.sparedIds.contains(player.id);
               return _ConfessionSlip(
                 player: player,
                 isSpared: isSpared,
-                hasGavel: player == attack.saved,
-                onTap: () => game.setSpared(player, isSpared: !isSpared),
+                hasGavel: player.id == scene.savedId,
+                isMe: player == me,
+                onTap: table.canSpare(player)
+                    ? () => table.setSpared(player, isSpared: !isSpared)
+                    : null,
               );
             },
           ),
         ),
-        const SizedBox(height: 10),
-        PrintedButton(label: 'Turn Over the Kill Card', onPressed: showVerdict),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: Salem.ink),
-          onPressed: game.restartNight,
-          child: const Text('Start the night over'),
-        ),
+        if (host != null) ...[
+          const SizedBox(height: 10),
+          PrintedButton(
+            label: 'Turn Over the Kill Card',
+            onPressed: host.turnCard,
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Salem.ink),
+            onPressed: host.restartNight,
+            child: const Text('Start the night over'),
+          ),
+        ],
       ],
     );
   }
@@ -169,20 +146,24 @@ class _ConfessionSlip extends StatelessWidget {
     required this.player,
     required this.isSpared,
     required this.hasGavel,
+    required this.isMe,
     required this.onTap,
   });
 
   final Player player;
   final bool isSpared;
   final bool hasGavel;
-  final VoidCallback onTap;
+
+  /// Whether this phone belongs to the player.
+  final bool isMe;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final Color ink = isSpared ? Salem.slip : Salem.ink;
 
     return Semantics(
-      button: true,
+      button: onTap != null,
       selected: isSpared,
       label: [
         player.name,
@@ -198,7 +179,9 @@ class _ConfessionSlip extends StatelessWidget {
           onTap: onTap,
           child: CustomPaint(
             painter: CardBorder(
-              color: ink.withValues(alpha: .7),
+              color: isMe && !isSpared
+                  ? Salem.blood
+                  : ink.withValues(alpha: .7),
               corner: 6,
               gap: 3,
             ),

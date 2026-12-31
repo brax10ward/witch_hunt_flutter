@@ -258,6 +258,10 @@ def icons():
          + K("".join(cut(24 + abs(i - 5) * 1.4, 34 + i * 5.6, 31 + abs(i - 5) * 1.6, 35 + i * 5.6, 1.6) for i in range(11))) + stars
          + W("M94,34l3,8l8,3l-8,3l-3,8l-3,-8l-8,-3l8,-3ZM82,72l2,5.4l5.4,2l-5.4,2l-2,5.4l-2,-5.4l-5.4,-2l5.4,-2Z"))
 
+    # The town crier's bell, for calling the other phones.
+    ringing = "".join(cut(60 + s * x, 40 + abs(x - 44) * .1, 60 + s * (x + 4), 74, 3.4, s * -2.2) for s in (-1, 1) for x in (44, 53))
+    icon("bell", W("M56,6H64L66,30H54Z") + W("M46,32C46,26 74,26 74,32C76,56 80,72 92,84V92H28V84C40,72 44,56 46,32Z") + K("M33,85H87", w=2) + K(cut(52, 40, 46, 76, 2.4, 1.4) + cut(59, 40, 55, 76, 1.8, .8)) + W("M52,95H68C68,106 52,106 52,95Z") + W(ringing) + K("M57,12H63", w=1.6))
+
     # Small tools: a quill for names, a book for rules.
     barbs = "".join(cut(44 + i * 7, 78 - i * 9, 58 + i * 7.6, 71 - i * 8.4, 1.5) for i in range(7))
     icon("quill", W("M24,106L34,84C32,52 62,18 106,8C108,48 84,86 46,92L30,108Z") + K("M30,102C48,70 70,42 98,18", w=2) + K(barbs) + W("M12,112H70", w=3))

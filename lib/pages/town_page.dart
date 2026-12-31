@@ -9,10 +9,11 @@ import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/roomy.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
-import 'package:witch_hunt_flutter/screens/dawn_screen.dart';
-import 'package:witch_hunt_flutter/screens/night_screen.dart';
 import 'package:witch_hunt_flutter/screens/players_screen.dart';
-import 'package:witch_hunt_flutter/screens/rules_screen.dart';
+import 'package:witch_hunt_flutter/table/game_table.dart';
+import 'package:witch_hunt_flutter/table/host_table.dart';
+import 'package:witch_hunt_flutter/table/scene.dart';
+import 'package:witch_hunt_flutter/table/town.dart';
 
 const List<String> _numbers = [
   'none',
@@ -35,23 +36,28 @@ String numberWord(int n) => n < _numbers.length ? _numbers[n] : '$n';
 String _capital(String words) => words[0].toUpperCase() + words.substring(1);
 
 /// The town by day: who's alive, who has the Black Cat, and what comes next.
-class TownScreen extends StatelessWidget {
-  const TownScreen({super.key});
+class TownPage extends StatelessWidget {
+  const TownPage({
+    super.key,
+    required this.table,
+    required this.host,
+    required this.corners,
+  });
 
-  static const routeName = '/town';
+  final GameTable table;
+  final HostTable? host;
+  final List<Widget> corners;
 
-  static String census(Game game) {
-    final int living = game.livingCount;
-    final int dead = game.players.length - living;
-    if (game.players.isEmpty) return 'Nobody lives here yet.';
+  static String census(Town town) {
+    final int living = town.livingCount;
+    final int dead = town.players.length - living;
+    if (town.players.isEmpty) return 'Nobody lives here yet.';
     if (dead == 0) return 'All ${numberWord(living)} are living.';
     return '${_capital(numberWord(living))} living, ${numberWord(dead)} dead.';
   }
 
   @override
   Widget build(BuildContext context) {
-    final Game game = context.watch<Game>();
-
     return Parchment(
       child: Scaffold(
         body: SafeArea(
@@ -59,10 +65,7 @@ class TownScreen extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Roomy(
-                height: 480,
-                child: Builder(builder: (context) => _page(context, game)),
-              ),
+              child: Roomy(height: 480, child: Builder(builder: _page)),
             ),
           ),
         ),
@@ -70,37 +73,18 @@ class TownScreen extends StatelessWidget {
     );
   }
 
-  Widget _page(BuildContext context, Game game) {
+  Widget _page(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    void open(String routeName) => Navigator.of(context).pushNamed(routeName);
+    final Town town = table.town;
+    final HostTable? host = this.host;
 
     return Column(
       children: [
-        Row(
-          children: [
-            _Corner(
-              cut: Woodcut.moon,
-              label: 'Cover',
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            const Spacer(),
-            _Corner(
-              cut: Woodcut.quill,
-              label: 'Names',
-              onPressed: () => open(PlayersScreen.routeName),
-            ),
-            const SizedBox(width: 6),
-            _Corner(
-              cut: Woodcut.book,
-              label: 'Rules',
-              onPressed: () => open(RulesScreen.routeName),
-            ),
-          ],
-        ),
+        Row(children: corners),
         FittedBox(child: Text('The Town of Salem', style: text.displaySmall)),
         const Print(Woodcut.ornament, height: 24, color: Salem.fadedInk),
         Text(
-          census(game),
+          census(town),
           style: text.bodyLarge!.copyWith(
             fontStyle: FontStyle.italic,
             color: Salem.fadedInk,
@@ -109,65 +93,123 @@ class TownScreen extends StatelessWidget {
         const SizedBox(height: 14),
         Expanded(
           child: NameGrid(
-            players: game.players,
+            players: town.players,
             tile: (player) => _NamePlate(
               player: player,
-              hasBlackCat: player == game.blackCat,
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                backgroundColor: Salem.slip,
-                builder: (_) => _PlayerSheet(player: player),
-              ),
+              hasBlackCat: player == town.blackCat,
+              isMe: player == table.me,
+              onTap: host == null
+                  ? null
+                  : () => showModalBottomSheet<void>(
+                      context: context,
+                      backgroundColor: Salem.slip,
+                      builder: (_) => _PlayerSheet(player: player),
+                    ),
             ),
           ),
         ),
         const SizedBox(height: 10),
-        if (game.hasDawned) const _ConstableRow() else _Deal(game: game),
+        if (!town.hasDawned)
+          _Deal(count: town.players.length)
+        else if (host != null)
+          const _ConstableRow(),
         const SizedBox(height: 12),
-        if (game.players.isEmpty)
-          PrintedButton(
-            label: 'Add the Players',
-            onPressed: () => open(PlayersScreen.routeName),
-          )
-        else if (!game.hasDawned)
-          PrintedButton(
-            label: 'Begin the Dawn',
-            onPressed: () => open(DawnScreen.routeName),
-          )
+        if (host == null)
+          _WhatNext(town: town, me: table.me)
         else
-          PrintedButton(
-            label: game.attack == null ? 'Let Night Fall' : 'Finish the Night',
-            color: Salem.night,
-            onPressed: game.livingCount == 0
-                ? null
-                : () => open(NightScreen.routeName),
-          ),
+          _next(context, host, town),
       ],
+    );
+  }
+
+  Widget _next(BuildContext context, HostTable host, Town town) {
+    if (town.players.isEmpty) {
+      return PrintedButton(
+        label: 'Add the Players',
+        onPressed: () =>
+            Navigator.of(context).pushNamed(PlayersScreen.routeName),
+      );
+    }
+    if (!town.hasDawned) {
+      return PrintedButton(
+        label: 'Begin the Dawn',
+        onPressed: () => host.open(Phase.dawn),
+      );
+    }
+    return PrintedButton(
+      label: town.isNightUnfinished ? 'Finish the Night' : 'Let Night Fall',
+      color: Salem.night,
+      onPressed: town.livingCount == 0 ? null : () => host.open(Phase.night),
+    );
+  }
+}
+
+/// Tells a guest what the table is waiting for.
+class _WhatNext extends StatelessWidget {
+  const _WhatNext({required this.town, required this.me});
+
+  final Town town;
+  final Player? me;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final Player? me = this.me;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            me == null
+                ? 'You’re watching.'
+                : me.isOut
+                ? '${me.name}, you are dead.'
+                : 'You are ${me.name}.',
+            style: text.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          Text(
+            town.hasDawned
+                ? 'The night begins on the phone in the middle.'
+                : 'The Dawn begins on the phone in the middle.',
+            style: text.bodyMedium!.copyWith(
+              fontStyle: FontStyle.italic,
+              color: Salem.fadedInk,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// A small picture with its name under it.
-class _Corner extends StatelessWidget {
-  const _Corner({
+class Corner extends StatelessWidget {
+  const Corner({
+    super.key,
     required this.cut,
     required this.label,
     required this.onPressed,
+    this.isFaded = false,
   });
 
   final Woodcut cut;
   final String label;
   final VoidCallback onPressed;
+  final bool isFaded;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onPressed,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Column(
           children: [
-            Print(cut, height: 28),
+            Opacity(opacity: isFaded ? .4 : 1, child: Print(cut, height: 28)),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
@@ -181,12 +223,16 @@ class _NamePlate extends StatelessWidget {
   const _NamePlate({
     required this.player,
     required this.hasBlackCat,
+    required this.isMe,
     required this.onTap,
   });
 
   final Player player;
   final bool hasBlackCat;
-  final VoidCallback onTap;
+
+  /// Whether this phone belongs to the player.
+  final bool isMe;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -194,9 +240,10 @@ class _NamePlate extends StatelessWidget {
     final Color ink = isOut ? Salem.fadedInk.withValues(alpha: .75) : Salem.ink;
 
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: [
         player.name,
+        if (isMe) 'you',
         if (isOut) 'dead',
         if (hasBlackCat) 'has the Black Cat',
       ].join(', '),
@@ -209,7 +256,9 @@ class _NamePlate extends StatelessWidget {
           onTap: onTap,
           child: CustomPaint(
             painter: CardBorder(
-              color: ink.withValues(alpha: isOut ? .4 : .7),
+              color: isMe
+                  ? Salem.blood
+                  : ink.withValues(alpha: isOut ? .4 : .7),
               corner: 6,
               gap: 3,
             ),
@@ -313,13 +362,12 @@ class _PlayerSheet extends StatelessWidget {
 
 /// The Tryal cards to deal before the game starts.
 class _Deal extends StatelessWidget {
-  const _Deal({required this.game});
+  const _Deal({required this.count});
 
-  final Game game;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    final int count = game.players.length;
     final TryalCards? cards = TryalCards.forPlayers(count);
     final TextTheme text = Theme.of(context).textTheme;
 

@@ -15,6 +15,7 @@ class PlatformClipPlayer implements ClipPlayer {
   /// depend on how the browser streams audio.
   final Map<String, String> _urls = {};
   Completer<void>? _playing;
+  bool _isUnlocked = false;
 
   @override
   Future<void> prepare(List<String> assets, {required String first}) async {
@@ -40,18 +41,46 @@ class PlatformClipPlayer implements ClipPlayer {
   }
 
   @override
+  void unlock() {
+    if (_isUnlocked || _playing != null || _audio.src.isEmpty) return;
+    // Starting a sound in answer to a tap is what counts. Nobody hears it.
+    _audio.muted = true;
+    _audio.play().toDart.then(
+      (_) {
+        _isUnlocked = true;
+        if (_playing == null) _audio.pause();
+        _audio.muted = false;
+      },
+      onError: (Object _) {
+        _audio.muted = false;
+      },
+    );
+  }
+
+  @override
+  Future<void> cue(String asset) async {
+    if (_playing == null) _load(asset);
+  }
+
+  void _load(String asset) {
+    final String url = _urls[asset]!;
+    if (_audio.src != url) {
+      _audio.src = url;
+    } else if (_audio.currentTime != 0) {
+      _audio.currentTime = 0;
+    }
+  }
+
+  @override
   Future<void> play(String asset) async {
     _finish();
     final Completer<void> playing = _playing = Completer<void>();
     // Its error is also reported by the play() call below, if it comes first.
     playing.future.ignore();
-    final String url = _urls[asset]!;
-    if (_audio.src != url) {
-      _audio.src = url;
-    } else {
-      _audio.currentTime = 0;
-    }
+    _load(asset);
+    _audio.muted = false;
     await _audio.play().toDart;
+    _isUnlocked = true;
     await playing.future;
   }
 

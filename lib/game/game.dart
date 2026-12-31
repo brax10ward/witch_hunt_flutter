@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:witch_hunt_flutter/game/attack.dart';
-import 'package:witch_hunt_flutter/game/game_store.dart';
+import 'package:witch_hunt_flutter/game/store.dart';
 import 'package:witch_hunt_flutter/game/player.dart';
 
 /// Why a name can't be added to the game.
@@ -14,7 +14,7 @@ enum NameProblem { empty, taken }
 class Game extends ChangeNotifier {
   Game({this._store});
 
-  final GameStore? _store;
+  final Store? _store;
   final List<Player> _players = [];
   int _nextId = 1;
   int? _blackCatId;
@@ -71,6 +71,8 @@ class Game extends ChangeNotifier {
     );
   }
 
+  static const int longestName = 24;
+
   /// Checks a name before it's added. Names must differ, because players pick
   /// each other by name.
   NameProblem? checkName(String name) {
@@ -86,7 +88,15 @@ class Game extends ChangeNotifier {
   NameProblem? addPlayer(String name) {
     final problem = checkName(name);
     if (problem != null) return problem;
-    _players.add(Player(id: _nextId++, name: name.trim()));
+    final trimmed = name.trim();
+    _players.add(
+      Player(
+        id: _nextId++,
+        name: trimmed.length > longestName
+            ? trimmed.substring(0, longestName).trim()
+            : trimmed,
+      ),
+    );
     _changed();
     return null;
   }
@@ -193,7 +203,7 @@ class Game extends ChangeNotifier {
 
   Future<void> _save() async {
     try {
-      await _store?.write(toJson());
+      await _store?.write(Memory.game, toJson());
     } catch (error) {
       debugPrint('The game could not be saved: $error');
     }
@@ -220,10 +230,10 @@ class Game extends ChangeNotifier {
 
   /// Opens the saved game. Starts a new one if there isn't one, or if it can't
   /// be read.
-  static Future<Game> load(GameStore store) async {
+  static Future<Game> load(Store store) async {
     final game = Game(store: store);
     try {
-      final saved = await store.read();
+      final saved = await store.read(Memory.game);
       if (saved != null) game._restore(jsonDecode(saved));
     } catch (error) {
       debugPrint('The saved game could not be opened: $error');

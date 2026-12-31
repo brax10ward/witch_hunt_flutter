@@ -16,6 +16,12 @@ class RecordedVoice implements Voice {
   ], first: Line.closeEyes.asset);
 
   @override
+  void unlock() => _player.unlock();
+
+  @override
+  Future<void> cue(Line line) => _player.cue(line.asset);
+
+  @override
   Future<void> say(Line line) => _player.play(line.asset);
 
   @override

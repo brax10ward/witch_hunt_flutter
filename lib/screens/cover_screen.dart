@@ -4,9 +4,11 @@ import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
-import 'package:witch_hunt_flutter/screens/night_screen.dart';
+import 'package:witch_hunt_flutter/screens/join_screen.dart';
 import 'package:witch_hunt_flutter/screens/players_screen.dart';
-import 'package:witch_hunt_flutter/screens/town_screen.dart';
+import 'package:witch_hunt_flutter/screens/table_screen.dart';
+import 'package:witch_hunt_flutter/table/host_table.dart';
+import 'package:witch_hunt_flutter/table/scene.dart';
 
 class CoverScreen extends StatefulWidget {
   const CoverScreen({super.key});
@@ -138,15 +140,23 @@ class _CoverScreenState extends State<CoverScreen> {
   List<Widget> _choices(BuildContext context, Game game) {
     void open(String routeName) => Navigator.of(context).pushNamed(routeName);
 
+    final Widget joinButton = TextButton(
+      style: TextButton.styleFrom(foregroundColor: Salem.dimBone),
+      onPressed: () => open(JoinScreen.routeName),
+      child: const Text('Join a table'),
+    );
+
     if (game.players.isEmpty) {
       return [
         PrintedButton(
           label: 'Gather the Town',
           onPressed: () {
-            open(TownScreen.routeName);
+            open(TableScreen.routeName);
             open(PlayersScreen.routeName);
           },
         ),
+        const SizedBox(height: 6),
+        joinButton,
       ];
     }
 
@@ -154,23 +164,30 @@ class _CoverScreenState extends State<CoverScreen> {
       PrintedButton(
         label: game.attack == null ? 'Continue the Game' : 'Finish the Night',
         onPressed: () {
-          open(TownScreen.routeName);
-          if (game.attack != null) open(NightScreen.routeName);
+          open(TableScreen.routeName);
+          if (game.attack != null) context.read<HostTable>().open(Phase.night);
         },
       ),
       const SizedBox(height: 6),
-      TextButton(
-        style: TextButton.styleFrom(foregroundColor: Salem.dimBone),
-        onPressed: () async {
-          final bool? isSure = await showDialog<bool>(
-            context: context,
-            builder: (_) => const _NewGameDialog(),
-          );
-          if (isSure != true || !context.mounted) return;
-          game.reset();
-          open(TownScreen.routeName);
-        },
-        child: const Text('Start a new game'),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 16,
+        children: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Salem.dimBone),
+            onPressed: () async {
+              final bool? isSure = await showDialog<bool>(
+                context: context,
+                builder: (_) => const _NewGameDialog(),
+              );
+              if (isSure != true || !context.mounted) return;
+              game.reset();
+              open(TableScreen.routeName);
+            },
+            child: const Text('Start a new game'),
+          ),
+          joinButton,
+        ],
       ),
     ];
   }

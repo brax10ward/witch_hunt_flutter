@@ -116,10 +116,12 @@ class _AddPlayerFieldState extends State<AddPlayerField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      maxLength: Game.longestName,
       focusNode: focusNode,
       style: Theme.of(context).textTheme.bodyLarge!.copyWith(fontSize: 24),
       decoration: InputDecoration(
         hintText: 'Write a name',
+        counterText: '',
         errorText: error,
         errorMaxLines: 2,
         suffixIcon: TextButton(onPressed: add, child: const Text('Add')),

@@ -9,8 +9,14 @@ class PlatformDevice implements Device {
   void stopWind() {}
 
   @override
+  void unlock() {}
+
+  @override
   void keepAwake() {}
 
   @override
   void letSleep() {}
+
+  @override
+  void share(Uri address) {}
 }

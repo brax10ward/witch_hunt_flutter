@@ -1,61 +1,25 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:witch_hunt_flutter/look/running_out.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
+import 'package:witch_hunt_flutter/table/scene.dart';
 
 /// A fuse that burns away as time runs out. It's dim, and it makes no sound.
-class Fuse extends StatefulWidget {
-  const Fuse({
-    super.key,
-    required this.time,
-    required this.isLit,
-    required this.onBurnt,
-  });
+class Fuse extends StatelessWidget {
+  const Fuse({super.key, required this.countdown});
 
-  final Duration time;
-
-  /// Whether it's burning. Once lit, it burns to the end.
-  final bool isLit;
-  final VoidCallback onBurnt;
-
-  @override
-  State<Fuse> createState() => _FuseState();
-}
-
-class _FuseState extends State<Fuse> with SingleTickerProviderStateMixin {
-  late final AnimationController burnt =
-      AnimationController(
-        vsync: this,
-        duration: widget.time,
-        // The countdown is part of the game, not decoration.
-        animationBehavior: AnimationBehavior.preserve,
-      )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) widget.onBurnt();
-      });
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isLit) burnt.forward();
-  }
-
-  @override
-  void didUpdateWidget(Fuse old) {
-    super.didUpdateWidget(old);
-    if (widget.isLit && !old.isLit) burnt.forward();
-  }
-
-  @override
-  void dispose() {
-    burnt.dispose();
-    super.dispose();
-  }
+  /// It isn't lit until there's a countdown.
+  final Countdown? countdown;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Time to choose',
-      child: CustomPaint(
-        size: const Size(double.infinity, 14),
-        painter: _FusePainter(burnt),
+      child: RunningOut(
+        countdown: countdown,
+        builder: (_, passed) => CustomPaint(
+          size: const Size(double.infinity, 14),
+          painter: _FusePainter(passed),
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:witch_hunt_flutter/narration/line.dart';
 import 'package:witch_hunt_flutter/narration/voice.dart';
@@ -19,6 +20,13 @@ class Narrator {
   final List<Voice> _voices;
   late Future<void> _queue;
 
+  /// Hears about each line just before it's said, and can ask the narrator to
+  /// wait so that other phones can say it at the same moment.
+  Duration Function(Line line)? onLine;
+
+  /// Hears when the narrator is told to be quiet.
+  void Function()? onHush;
+
   /// Counts up when the lines still waiting are called off.
   int _scene = 0;
 
@@ -35,10 +43,13 @@ class Narrator {
 
   /// Says [line] after any earlier lines. Completes when it's been said, or
   /// when it's clear that it won't be. Never throws.
-  Future<void> say(Line line) {
+  ///
+  /// With [after], the line is loaded now and starts after that long.
+  Future<void> say(Line line, {Duration after = Duration.zero}) {
     final int scene = _scene;
+    final DateTime start = clock.now().add(after);
     return _queue = _queue.then((_) async {
-      if (scene == _scene) await _say(line);
+      if (scene == _scene) await _say(line, start);
     });
   }
 
@@ -46,13 +57,36 @@ class Narrator {
   /// after this is said as usual.
   Future<void> hush() async {
     _scene++;
+    onHush?.call();
     for (final voice in _voices) {
       await _stop(voice);
     }
   }
 
-  Future<void> _say(Line line) async {
+  /// Gets permission to make sound. Call this from a tap.
+  void unlock() {
+    for (final voice in _voices) {
+      voice.unlock();
+    }
+  }
+
+  Future<void> _say(Line line, DateTime start) async {
     final int scene = _scene;
+    if (onLine?.call(line) case final Duration wait when wait > Duration.zero) {
+      start = clock.now().add(wait);
+    }
+    final Duration left = start.difference(clock.now());
+    if (left > Duration.zero) {
+      try {
+        await Future.wait([
+          Future<void>.delayed(left),
+          if (_voices.isNotEmpty) _voices.first.cue(line),
+        ]);
+      } catch (error) {
+        debugPrint('Narrator: could not prepare: $error');
+      }
+      if (scene != _scene) return;
+    }
     for (final voice in [..._voices]) {
       if (scene != _scene) return;
       try {

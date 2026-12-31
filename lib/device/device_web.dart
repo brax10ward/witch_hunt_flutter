@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -44,7 +45,9 @@ class PlatformDevice implements Device {
   @override
   void startWind() {
     if (_wind.src.isEmpty) return;
-    _wind.currentTime = 0;
+    _wind
+      ..muted = false
+      ..currentTime = 0;
     _wind.play().toDart.then(
       (_) {},
       onError: (Object error) => debugPrint('Device: no wind: $error'),
@@ -53,6 +56,22 @@ class PlatformDevice implements Device {
 
   @override
   void stopWind() => _wind.pause();
+
+  @override
+  void unlock() {
+    if (_wind.src.isEmpty || !_wind.paused) return;
+    // Starting a sound in answer to a tap is what counts. Nobody hears it.
+    _wind.muted = true;
+    _wind.play().toDart.then(
+      (_) {
+        if (_wind.muted) _wind.pause();
+        _wind.muted = false;
+      },
+      onError: (Object _) {
+        _wind.muted = false;
+      },
+    );
+  }
 
   @override
   void keepAwake() {
@@ -74,6 +93,18 @@ class PlatformDevice implements Device {
       }
     } catch (error) {
       debugPrint('Device: the screen may lock: $error');
+    }
+  }
+
+  @override
+  void share(Uri address) {
+    final navigator = web.window.navigator;
+    final data = web.ShareData(title: 'Witch Hunt', url: '$address');
+    if (web.window.isSecureContext && navigator.has('share')) {
+      // Rejects when the person changes their mind.
+      navigator.share(data).toDart.ignore();
+    } else {
+      Clipboard.setData(ClipboardData(text: '$address')).ignore();
     }
   }
 

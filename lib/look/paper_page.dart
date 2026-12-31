@@ -5,9 +5,19 @@ import 'package:witch_hunt_flutter/look/woodcut.dart';
 
 /// A page of paper with a title, and a way back to the town.
 class PaperPage extends StatelessWidget {
-  const PaperPage({super.key, required this.title, required this.builder});
+  const PaperPage({
+    super.key,
+    required this.title,
+    required this.builder,
+    this.backLabel = 'Back to town',
+    this.onBack,
+  });
 
   final String title;
+  final String backLabel;
+
+  /// Goes back a page unless this is set.
+  final VoidCallback? onBack;
   final WidgetBuilder builder;
 
   @override
@@ -25,8 +35,9 @@ class PaperPage extends StatelessWidget {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        child: const Text('Back to town'),
+                        onPressed:
+                            onBack ?? () => Navigator.of(context).maybePop(),
+                        child: Text(backLabel),
                       ),
                     ),
                     Text(

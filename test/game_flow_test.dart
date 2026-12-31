@@ -1,17 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:witch_hunt_flutter/device/device.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/look/fuse.dart';
 import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/main.dart';
 import 'package:witch_hunt_flutter/narration/line.dart';
-import 'package:witch_hunt_flutter/narration/narrator.dart';
 import 'package:witch_hunt_flutter/narration/pace.dart';
-import 'package:witch_hunt_flutter/screens/confessions.dart';
-import 'package:witch_hunt_flutter/screens/town_screen.dart';
-import 'package:witch_hunt_flutter/screens/verdict.dart';
+import 'package:witch_hunt_flutter/net/tables_service.dart';
+import 'package:witch_hunt_flutter/pages/confessions_page.dart';
+import 'package:witch_hunt_flutter/pages/town_page.dart';
+import 'package:witch_hunt_flutter/pages/verdict_page.dart';
+import 'package:witch_hunt_flutter/table/host_table.dart';
 
 import 'fakes.dart';
 
@@ -53,12 +52,15 @@ class Table {
       if (hasDawned) table.game.finishDawn(table.game.players.first);
     }
     await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<Narrator>.value(value: table.narrator),
-          Provider<Device>.value(value: table.device),
-          ChangeNotifierProvider.value(value: table.game),
-        ],
+      Tableware(
+        store: FakeStore(),
+        game: table.game,
+        narrator: table.narrator,
+        device: table.device,
+        service: TablesService(
+          net: FakeNet(),
+          site: Uri.parse('https://witch.test/'),
+        ),
         child: const WitchHunt(),
       ),
     );
@@ -217,13 +219,13 @@ void main() {
         Line.constableClose,
         Line.confess,
       ]);
-      expect(find.byType(Verdict), findsNothing, reason: 'still a secret');
+      expect(find.byType(VerdictPage), findsNothing, reason: 'still a secret');
 
       await table.turnCard();
       expect(find.text('is dead'), findsOneWidget);
       await table.tap('Back to Town');
       expect(table.dead, ['Giles']);
-      expect(find.byType(TownScreen), findsOneWidget);
+      expect(find.byType(TownPage), findsOneWidget);
       expect(find.text('Three living, one dead.'), findsOneWidget);
     });
 
@@ -274,18 +276,18 @@ void main() {
       await table.playNight(victim: 'Giles', saved: 'Abigail');
       await table.turnCard();
       await table.tap('Back to Town');
-      await table.wait(Confessions.time * 2);
-      expect(find.byType(Verdict), findsNothing);
+      await table.wait(HostTable.confessionTime * 2);
+      expect(find.byType(VerdictPage), findsNothing);
       expect(table.dead, ['Giles']);
     });
 
     testWidgets('gives the verdict when the sand runs out', (tester) async {
       final table = await openTown(tester);
       await table.playNight(victim: 'Giles', saved: 'Abigail');
-      await table.wait(Confessions.time * 2);
-      expect(find.byType(Verdict), findsOneWidget);
+      await table.wait(HostTable.confessionTime * 2);
+      expect(find.byType(VerdictPage), findsOneWidget);
       await table.tap('Back to Town');
-      expect(find.byType(TownScreen), findsOneWidget);
+      expect(find.byType(TownPage), findsOneWidget);
     });
 
     testWidgets('needs a victim, and a choice can be undone', (tester) async {
@@ -318,7 +320,7 @@ void main() {
       expect(find.byType(Fuse), findsOneWidget);
       await table.wait(const Duration(seconds: 20));
       await table.beats(2);
-      expect(find.byType(Confessions), findsOneWidget);
+      expect(find.byType(ConfessionsPage), findsOneWidget);
       expect(table.game.attack?.saved, isNull);
     });
 
@@ -385,7 +387,7 @@ void main() {
       await table.tap('Save nobody');
       expect(table.device.isWindy, isTrue);
       await table.beats(1);
-      expect(find.byType(Confessions), findsOneWidget);
+      expect(find.byType(ConfessionsPage), findsOneWidget);
       expect(table.device.isWindy, isFalse);
       expect(table.device.isAwake, isTrue);
       await table.turnCard();
@@ -409,8 +411,9 @@ void main() {
       await table.tap('Let Night Fall');
       await tester.tap(find.text('Begin'));
       await tester.pump();
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.binding.handlePopRoute();
       await table.beats(3);
+      expect(find.byType(TownPage), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(table.game.attack, isNull);
       expect(table.device.isWindy, isFalse);

@@ -7,8 +7,8 @@ import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
 
 /// One step of the Dawn or the Night, on a black card.
-class PhasePage extends StatelessWidget {
-  const PhasePage({
+class PhaseCard extends StatelessWidget {
+  const PhaseCard({
     super.key,
     required this.cut,
     required this.title,
@@ -16,7 +16,7 @@ class PhasePage extends StatelessWidget {
     this.choices,
     this.aboveButton,
     this.button,
-    this.canLeave = false,
+    this.onLeave,
   });
 
   final Woodcut cut;
@@ -29,7 +29,9 @@ class PhasePage extends StatelessWidget {
   /// A setting, or the time that's left.
   final Widget? aboveButton;
   final Widget? button;
-  final bool canLeave;
+
+  /// Goes back to the town, on phones that can.
+  final VoidCallback? onLeave;
 
   @override
   Widget build(BuildContext context) {
@@ -74,12 +76,12 @@ class PhasePage extends StatelessWidget {
 
     return Column(
       children: [
-        if (canLeave)
+        if (onLeave != null)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               style: TextButton.styleFrom(foregroundColor: Salem.dimBone),
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: onLeave,
               child: const Text('Back to town'),
             ),
           ),
@@ -112,34 +114,37 @@ class NightChoices extends StatelessWidget {
   const NightChoices({
     super.key,
     required this.players,
-    required this.picked,
+    required this.pickedId,
     required this.color,
+    required this.canPick,
     required this.onPick,
   });
 
   final List<Player> players;
-  final Player? picked;
+  final int? pickedId;
 
   /// The picked player's tile.
   final Color color;
 
+  final bool Function(Player player) canPick;
+
   /// Called with the player that was tapped, or null if that takes the pick
-  /// back. When this is null, nobody can be picked yet.
-  final ValueChanged<Player?>? onPick;
+  /// back.
+  final ValueChanged<Player?> onPick;
 
   @override
   Widget build(BuildContext context) {
     return NameGrid(
       players: players,
       tile: (player) {
-        final bool isPicked = player == picked;
+        final bool isPicked = player.id == pickedId;
         return _NightTile(
           player: player,
           isPicked: isPicked,
           color: color,
-          onTap: onPick == null || player.isOut
-              ? null
-              : () => onPick!(isPicked ? null : player),
+          onTap: canPick(player)
+              ? () => onPick(isPicked ? null : player)
+              : null,
         );
       },
     );

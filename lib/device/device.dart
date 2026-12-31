@@ -12,8 +12,14 @@ abstract interface class Device {
 
   void stopWind();
 
+  /// Gets permission to play wind later. Call this from a tap.
+  void unlock();
+
   /// Stops the screen from locking until [letSleep].
   void keepAwake();
 
   void letSleep();
+
+  /// Offers to send an address to someone, or copies it.
+  void share(Uri address);
 }

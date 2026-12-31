@@ -219,6 +219,14 @@ void main() {
     });
   });
 
+  test('very long names are cut short', () {
+    final game = gameWith(['Bartholomew the Third of Salem Village']);
+    expect(
+      game.players.single.name.length,
+      lessThanOrEqualTo(Game.longestName),
+    );
+  });
+
   test('the Tryal cards divide evenly for every number of players', () {
     expect(TryalCards.all.map((c) => c.players), [
       for (var n = 4; n <= 12; n++) n,

@@ -23,6 +23,15 @@ class FakeVoice implements Voice {
     if (isMissing) throw StateError('missing');
   }
 
+  final List<Line> cued = [];
+  bool isUnlocked = false;
+
+  @override
+  void unlock() => isUnlocked = true;
+
+  @override
+  Future<void> cue(Line line) async => cued.add(line);
+
   @override
   Future<void> say(Line line) {
     said.add(line);
@@ -137,6 +146,37 @@ void main() {
       narrator.say(Line.openEyes);
       async.flushMicrotasks();
       expect(voice.said, [first, Line.openEyes]);
+    });
+  });
+
+  test('a line can be loaded first and started later', () {
+    fakeAsync((async) {
+      final voice = FakeVoice();
+      Narrator(voices: [voice])
+          .say(first, after: const Duration(milliseconds: 500));
+      async.elapse(const Duration(milliseconds: 499));
+      expect(voice.cued, [first]);
+      expect(voice.said, isEmpty);
+      async.elapse(const Duration(milliseconds: 1));
+      expect(voice.said, [first]);
+    });
+  });
+
+  test('others hear about a line in time to say it too', () {
+    fakeAsync((async) {
+      final voice = FakeVoice();
+      final announced = <Line>[];
+      final narrator = Narrator(voices: [voice])
+        ..onLine = (line) {
+          announced.add(line);
+          return const Duration(milliseconds: 600);
+        };
+      narrator.say(first);
+      async.elapse(const Duration(milliseconds: 599));
+      expect(announced, [first]);
+      expect(voice.said, isEmpty);
+      async.elapse(const Duration(milliseconds: 1));
+      expect(voice.said, [first]);
     });
   });
 

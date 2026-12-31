@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The app's pictures, printed in one colour of ink.
 enum Woodcut {
+  bell,
   book,
   cat,
   eyeClosed('eye_closed'),
