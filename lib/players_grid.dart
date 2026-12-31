@@ -1,24 +1,31 @@
 import 'package:auto_size_text/auto_size_text.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:witch_hunt_flutter/models/phases.dart';
-import 'package:witch_hunt_flutter/models/player.dart';
-import 'package:witch_hunt_flutter/providers/players_provider.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:witch_hunt_flutter/game/player.dart';
 
+/// The players, as large tiles that are easy to tap in the dark.
 class PlayersGrid extends StatelessWidget {
   const PlayersGrid({
-    Key? key,
-    required this.phase,
-  }) : super(key: key);
+    super.key,
+    required this.players,
+    required this.picked,
+    required this.onPick,
+    this.color,
+    this.pickedColor,
+  });
 
-  final Phase phase;
+  final List<Player> players;
+  final Player? picked;
+
+  /// Called with the player that was tapped, or null if that takes the pick
+  /// back. When this is null, nobody can be picked yet.
+  final ValueChanged<Player?>? onPick;
+
+  final Color? color;
+  final Color? pickedColor;
 
   @override
   Widget build(BuildContext context) {
-    final PlayersProvider playersProvider = context.read<PlayersProvider>();
-    final List<Player> players = context.watch<PlayersProvider>().players;
-
     return GridView.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -26,93 +33,74 @@ class PlayersGrid extends StatelessWidget {
       itemCount: players.length,
       itemBuilder: (BuildContext context, int index) {
         final Player player = players[index];
-        late Color color;
-        switch (phase) {
-          case Phase.blackCat:
-            color = player.hasBlackCat
-                ? Colors.red.shade300
-                : Colors.brown.shade300;
-            break;
-          case Phase.kill:
-            color =
-                player.isKilled ? Colors.red.shade300 : Colors.brown.shade300;
-            break;
-          case Phase.save:
-            color =
-                player.isSaved ? Colors.green.shade300 : Colors.red.shade300;
-            break;
-        }
+        final bool isPicked = player == picked;
 
-        return Padding(
-          padding: const EdgeInsets.all(1.5),
-          child: InkWell(
-            onTap: () {
-              if (player.isOut) {
-                return;
-              }
-
-              switch (phase) {
-                case Phase.blackCat:
-                  playersProvider.toggleBlackCat(player);
-                  break;
-                case Phase.kill:
-                  playersProvider.toggleKill(player);
-                  break;
-                case Phase.save:
-                  playersProvider.toggleSave(player);
-                  break;
-              }
-            },
-            child: Stack(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(),
-                    borderRadius: BorderRadius.circular(20),
-                    color: color,
-                  ),
-                  padding: const EdgeInsets.all(8),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Center(
-                        child: AutoSizeText(
-                          player.name,
-                          maxLines: 1,
-                          style: const TextStyle(fontSize: 50),
-                        ),
-                      ),
-                      if (player.isOut) ...[
-                        LayoutBuilder(
-                          builder: (
-                            BuildContext context,
-                            BoxConstraints constraints,
-                          ) {
-                            return Icon(
-                              CupertinoIcons.xmark,
-                              color: phase == Phase.save
-                                  ? Colors.black
-                                  : Colors.red.shade300,
-                              size: constraints.maxHeight,
-                            );
-                          },
-                        ),
-                      ]
-                    ],
-                  ),
-                ),
-                if (player.isOut)
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: Colors.black54,
-                    ),
-                  )
-              ],
-            ),
-          ),
+        return _PlayerTile(
+          player: player,
+          color: isPicked
+              ? pickedColor ?? Colors.red.shade300
+              : color ?? Colors.brown.shade300,
+          onTap: onPick == null || player.isOut
+              ? null
+              : () => onPick!(isPicked ? null : player),
         );
       },
+    );
+  }
+}
+
+class _PlayerTile extends StatelessWidget {
+  const _PlayerTile({
+    required this.player,
+    required this.color,
+    required this.onTap,
+  });
+
+  final Player player;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(1.5),
+      child: InkWell(
+        // A click or a buzz would tell the table where someone tapped.
+        enableFeedback: false,
+        onTap: onTap,
+        child: Container(
+          foregroundDecoration: player.isOut
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.black54,
+                )
+              : null,
+          decoration: BoxDecoration(
+            border: Border.all(),
+            borderRadius: BorderRadius.circular(20),
+            color: color,
+          ),
+          padding: const EdgeInsets.all(8),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Center(
+                child: AutoSizeText(
+                  player.name,
+                  maxLines: 1,
+                  style: const TextStyle(fontSize: 50),
+                ),
+              ),
+              if (player.isOut)
+                const Positioned.fill(
+                  child: FittedBox(
+                    child: Icon(CupertinoIcons.xmark, semanticLabel: 'Dead'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

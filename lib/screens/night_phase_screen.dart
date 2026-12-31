@@ -1,16 +1,31 @@
-import 'package:auto_size_text/auto_size_text.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:text_to_speech/text_to_speech.dart';
+import 'package:witch_hunt_flutter/confessions.dart';
 import 'package:witch_hunt_flutter/drawer.dart';
-import 'package:witch_hunt_flutter/models/phases.dart';
+import 'package:witch_hunt_flutter/game/attack.dart';
+import 'package:witch_hunt_flutter/game/game.dart';
+import 'package:witch_hunt_flutter/game/player.dart';
 import 'package:witch_hunt_flutter/moderator_scripts.dart';
+import 'package:witch_hunt_flutter/narrator.dart';
+import 'package:witch_hunt_flutter/phase_button.dart';
 import 'package:witch_hunt_flutter/players_grid.dart';
-import 'package:witch_hunt_flutter/providers/players_provider.dart';
+
+enum _Step {
+  ready('Night Phase'),
+  opening('Night Phase'),
+  witches('Witch Phase'),
+  witchesClosing('Constable Phase'),
+  constable('Constable Phase'),
+  closing('Phase Finished');
+
+  const _Step(this.title);
+
+  final String title;
+}
 
 class NightPhaseScreen extends StatefulWidget {
-  const NightPhaseScreen({Key? key}) : super(key: key);
+  const NightPhaseScreen({super.key});
 
   static const routeName = '/night-phase';
 
@@ -19,225 +34,131 @@ class NightPhaseScreen extends StatefulWidget {
 }
 
 class _NightPhaseScreenState extends State<NightPhaseScreen> {
-  TextToSpeech tts = TextToSpeech();
-  late PlayersProvider playersProvider;
-  bool killPhaseStarted = false;
-  bool constablePhaseStarted = false;
-  bool phaseFinished = false;
-  bool showDecision = false;
+  _Step step = _Step.ready;
+  Player? victim;
+  Player? saved;
 
-  @override
-  void initState() {
-    super.initState();
-    playersProvider = context.read<PlayersProvider>();
+  Narrator get narrator => context.read<Narrator>();
+
+  Future<void> start() async {
+    setState(() => step = _Step.opening);
+    await speakStartNightPhase(narrator);
+    if (!mounted) return;
+    setState(() => step = _Step.witches);
   }
 
-  void startPhase() async {
-    await speakStartNightPhase(tts);
-
-    setState(() {
-      killPhaseStarted = true;
-    });
-  }
-
-  void endPhase() async {
-    if (constablePhaseStarted) {
-      setState(() {
-        phaseFinished = true;
-      });
-
-      await speakEndNightPhase(tts);
-      setState(() {
-        showDecision = true;
-      });
-    } else {
-      setState(() {
-        constablePhaseStarted = true;
-      });
-      await speakEndNightWitchPhase(tts);
-      await speakStartConstablePhase(tts);
+  Future<void> finishWitches() async {
+    if (!context.read<Game>().hasConstable) {
+      return finishNight(lastLine: endNightWitchPhase);
     }
+
+    setState(() => step = _Step.witchesClosing);
+    await speakEndNightWitchPhase(narrator);
+    if (!mounted) return;
+    setState(() => step = _Step.constable);
+    await narrator.say(constableStart);
   }
 
-  void resetPhase() {
+  Future<void> finishNight({required String lastLine}) async {
+    // Saved before anything is said, so that closing the app can't lose it.
+    context.read<Game>().startConfessions(victim: victim!, saved: saved);
+    setState(() => step = _Step.closing);
+    await speakEndNightPhase(narrator, lastLine: lastLine);
+    if (!mounted) return;
     setState(() {
-      phaseFinished = false;
-      constablePhaseStarted = false;
-      killPhaseStarted = false;
-      showDecision = false;
+      step = _Step.ready;
+      victim = null;
+      saved = null;
     });
-
-    playersProvider.resetNight();
   }
 
   @override
   Widget build(BuildContext context) {
-    String title = 'Night Phase';
-    if (phaseFinished) {
-      title = 'Phase Finished';
-    } else if (constablePhaseStarted) {
-      title = 'Constable Phase';
-    } else if (killPhaseStarted) {
-      title = 'Witch Phase';
-    }
+    final Game game = context.watch<Game>();
+    final Attack? attack = game.attack;
+    final bool isConfessing = step == _Step.ready && attack != null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(isConfessing ? _Step.closing.title : step.title),
       ),
       drawer: const MainDrawer(),
-      body: phaseFinished && !showDecision
-          ? const Center(
-              child: Icon(
-                CupertinoIcons.eyeglasses,
-                size: 200,
-              ),
+      body: isConfessing ? Confessions(attack: attack) : _choices(game),
+      floatingActionButton: isConfessing
+          ? PhaseButton(
+              icon: CupertinoIcons.refresh_thick,
+              label: 'Start the night over',
+              onPressed: game.restartNight,
             )
-          : showDecision
-              ? const NightPhaseDecision()
-              : PlayersGrid(
-                  phase: constablePhaseStarted ? Phase.save : Phase.kill,
-                ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: phaseFinished
-            ? resetPhase
-            : killPhaseStarted
-                ? endPhase
-                : startPhase,
-        tooltip: phaseFinished
-            ? 'Reset phase'
-            : killPhaseStarted
-                ? 'Confirm choice'
-                : 'Start night phase',
-        child: Icon(
-          phaseFinished
-              ? CupertinoIcons.refresh_thick
-              : killPhaseStarted
-                  ? Icons.check
-                  : Icons.play_arrow,
-        ),
-      ),
+          : game.players.isEmpty
+          ? null
+          : _button(),
     );
   }
-}
 
-class NightPhaseDecision extends StatelessWidget {
-  const NightPhaseDecision({Key? key}) : super(key: key);
+  Widget _choices(Game game) {
+    if (game.players.isEmpty) return const NoPlayers();
 
-  @override
-  Widget build(BuildContext context) {
-    const Duration timer = Duration(seconds: 45);
-
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+    return switch (step) {
+      _Step.ready => Column(
         children: [
-          Column(
-            children: [
-              AutoSizeText(
-                'The Constable saved:',
-                style: Theme.of(context).textTheme.headline6,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 15),
-              AutoSizeText(
-                context.read<PlayersProvider>().savedPlayer(),
-                style: Theme.of(context).textTheme.headline4,
-                textAlign: TextAlign.center,
-              ),
-            ],
+          SwitchListTile(
+            title: const Text('The Constable is in play'),
+            subtitle: const Text('Turn off once the card is revealed.'),
+            value: game.hasConstable,
+            onChanged: (value) => game.hasConstable = value,
           ),
-          Column(
-            children: [
-              AutoSizeText(
-                'Time left to confess:',
-                style: Theme.of(context).textTheme.headline4,
-                textAlign: TextAlign.center,
-              ),
-              TweenAnimationBuilder<Duration>(
-                duration: timer,
-                tween: Tween(begin: timer, end: Duration.zero),
-                onEnd: () => showDecisionDialog(context),
-                builder: (BuildContext context, Duration value, Widget? child) {
-                  final seconds = value.inSeconds % 60;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Text(
-                      '$seconds seconds',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 30,
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 15),
-              TextButton(
-                onPressed: () => showDecisionDialog(context),
-                child: const Text('Everyone confessed already'),
-              ),
-            ],
+          Expanded(
+            child: PlayersGrid(
+              players: game.players,
+              picked: null,
+              onPick: null,
+            ),
           ),
         ],
       ),
-    );
-  }
-
-  Future<dynamic> showDecisionDialog(BuildContext context) {
-    return showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return const PlayerKilledDialog();
-      },
-    );
-  }
-}
-
-class PlayerKilledDialog extends StatelessWidget {
-  const PlayerKilledDialog({
-    Key? key,
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final PlayersProvider playersProvider = context.read<PlayersProvider>();
-
-    return AlertDialog(
-      title: const Text('The witches tried to kill:'),
-      content: Text(
-        playersProvider.killedPlayer(),
-        style: Theme.of(context).textTheme.headline4,
-        textAlign: TextAlign.center,
+      _Step.opening || _Step.witches => PlayersGrid(
+        players: game.players,
+        picked: victim,
+        onPick: step == _Step.witches
+            ? (player) => setState(() => victim = player)
+            : null,
       ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            playersProvider.resetNight();
-            Navigator.of(context).pop();
-          },
-          child: const Text(
-            'They are saved!',
-            style: TextStyle(color: Colors.green),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            playersProvider.markPlayerOut();
-            playersProvider.resetNight();
-
-            Navigator.of(context).pop();
-          },
-          child: const Text(
-            'They are dead!',
-            style: TextStyle(color: Colors.red),
-          ),
-        ),
-      ],
-    );
+      _Step.witchesClosing || _Step.constable => PlayersGrid(
+        players: game.players,
+        picked: saved,
+        color: Colors.red.shade300,
+        pickedColor: Colors.green.shade300,
+        onPick: step == _Step.constable
+            ? (player) => setState(() => saved = player)
+            : null,
+      ),
+      _Step.closing => const Center(
+        child: Icon(CupertinoIcons.eyeglasses, size: 200),
+      ),
+    };
   }
+
+  Widget? _button() => switch (step) {
+    _Step.ready => PhaseButton(
+      icon: Icons.play_arrow,
+      label: 'Start the night',
+      onPressed: start,
+    ),
+    _Step.opening || _Step.witches => PhaseButton(
+      icon: Icons.check,
+      label: 'Confirm choice',
+      onPressed: victim == null ? null : finishWitches,
+    ),
+    _Step.witchesClosing || _Step.constable => PhaseButton(
+      icon: Icons.check,
+      label: 'Confirm choice',
+      // Works without a choice, so that the night can't get stuck if the
+      // Constable turns out to be gone.
+      onPressed: step == _Step.constable
+          ? () => finishNight(lastLine: constableEnd)
+          : null,
+    ),
+    _Step.closing => null,
+  };
 }

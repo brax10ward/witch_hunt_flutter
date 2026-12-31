@@ -1,16 +1,19 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:auto_size_text/auto_size_text.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:text_to_speech/text_to_speech.dart';
 import 'package:witch_hunt_flutter/drawer.dart';
-import 'package:witch_hunt_flutter/models/phases.dart';
+import 'package:witch_hunt_flutter/game/game.dart';
+import 'package:witch_hunt_flutter/game/player.dart';
 import 'package:witch_hunt_flutter/moderator_scripts.dart';
+import 'package:witch_hunt_flutter/narrator.dart';
+import 'package:witch_hunt_flutter/phase_button.dart';
 import 'package:witch_hunt_flutter/players_grid.dart';
-import 'package:witch_hunt_flutter/providers/players_provider.dart';
-import 'package:witch_hunt_flutter/reveal_black_cat.dart';
+
+enum _Step { ready, opening, choosing }
 
 class BlackCatPhaseScreen extends StatefulWidget {
-  const BlackCatPhaseScreen({Key? key}) : super(key: key);
+  const BlackCatPhaseScreen({super.key});
 
   static const routeName = '/black-cat-phase';
 
@@ -19,69 +22,98 @@ class BlackCatPhaseScreen extends StatefulWidget {
 }
 
 class _BlackCatPhaseScreenState extends State<BlackCatPhaseScreen> {
-  TextToSpeech tts = TextToSpeech();
-  late PlayersProvider playersProvider;
-  bool phaseStarted = false;
-  bool phaseFinished = false;
+  _Step step = _Step.ready;
+  Player? picked;
 
-  @override
-  void initState() {
-    super.initState();
-    playersProvider = context.read<PlayersProvider>();
+  Future<void> start() async {
+    setState(() => step = _Step.opening);
+    await speakStartBlackCat(context.read<Narrator>());
+    if (!mounted) return;
+    setState(() => step = _Step.choosing);
   }
 
-  void startPhase() async {
-    await speakStartBlackCat(tts);
-
-    setState(() {
-      phaseStarted = true;
-    });
+  void finish() {
+    context.read<Game>().giveBlackCat(picked!);
+    speakEndBlackCat(context.read<Narrator>());
   }
 
-  void endPhase() async {
+  void startOver() {
     setState(() {
-      phaseFinished = true;
+      step = _Step.ready;
+      picked = null;
     });
-
-    await speakEndBlackCat(tts);
-  }
-
-  void resetPhase() {
-    setState(() {
-      phaseFinished = false;
-      phaseStarted = false;
-    });
-
-    playersProvider.resetBlackCat();
+    context.read<Game>().takeBlackCat();
   }
 
   @override
   Widget build(BuildContext context) {
+    final Game game = context.watch<Game>();
+    final Player? blackCat = game.blackCat;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Black Cat Phase'),
-      ),
+      appBar: AppBar(title: const Text('Black Cat Phase')),
       drawer: const MainDrawer(),
-      body: phaseFinished
-          ? const RevealDecision()
-          : const PlayersGrid(phase: Phase.blackCat),
-      floatingActionButton: FloatingActionButton(
-        onPressed: phaseFinished
-            ? resetPhase
-            : phaseStarted
-                ? endPhase
-                : startPhase,
-        tooltip: phaseFinished
-            ? 'Reset phase'
-            : phaseStarted
-                ? 'Confirm choice'
-                : 'Start night phase',
-        child: Icon(phaseFinished
-            ? CupertinoIcons.refresh_thick
-            : phaseStarted
-                ? Icons.check
-                : Icons.play_arrow),
-      ), // Thi
+      body: game.players.isEmpty
+          ? const NoPlayers()
+          : blackCat != null
+          ? RevealDecision(name: blackCat.name)
+          : PlayersGrid(
+              players: game.players,
+              picked: picked,
+              onPick: step == _Step.choosing
+                  ? (player) => setState(() => picked = player)
+                  : null,
+            ),
+      floatingActionButton: game.players.isEmpty
+          ? null
+          : blackCat != null
+          ? PhaseButton(
+              icon: CupertinoIcons.refresh_thick,
+              label: 'Start the phase over',
+              onPressed: startOver,
+            )
+          : switch (step) {
+              _Step.ready => PhaseButton(
+                icon: Icons.play_arrow,
+                label: 'Start the phase',
+                onPressed: start,
+              ),
+              _Step.opening || _Step.choosing => PhaseButton(
+                icon: Icons.check,
+                label: 'Confirm choice',
+                onPressed: picked == null ? null : finish,
+              ),
+            },
+    );
+  }
+}
+
+/// Keeps the choice hidden until everyone's eyes are open.
+class RevealDecision extends StatefulWidget {
+  const RevealDecision({super.key, required this.name});
+
+  final String name;
+
+  @override
+  State<RevealDecision> createState() => _RevealDecisionState();
+}
+
+class _RevealDecisionState extends State<RevealDecision> {
+  bool isRevealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: isRevealed
+          ? AutoSizeText(
+              widget.name,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.displaySmall,
+            )
+          : TextButton(
+              onPressed: () => setState(() => isRevealed = true),
+              child: const Text('Reveal Decision'),
+            ),
     );
   }
 }

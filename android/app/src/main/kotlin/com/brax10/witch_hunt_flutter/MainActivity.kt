@@ -1,0 +1,5 @@
+package com.brax10.witch_hunt_flutter
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
