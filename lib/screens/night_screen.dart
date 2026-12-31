@@ -3,14 +3,15 @@ import 'package:provider/provider.dart';
 import 'package:witch_hunt_flutter/game/attack.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/game/player.dart';
+import 'package:witch_hunt_flutter/look/fuse.dart';
 import 'package:witch_hunt_flutter/look/phase_page.dart';
 import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
 import 'package:witch_hunt_flutter/narration/line.dart';
-import 'package:witch_hunt_flutter/narration/narrator.dart';
 import 'package:witch_hunt_flutter/narration/pace.dart';
 import 'package:witch_hunt_flutter/screens/confessions.dart';
+import 'package:witch_hunt_flutter/screens/phase_state.dart';
 
 enum _Step { ready, closing, witches, witchesClosing, constable, waking }
 
@@ -24,33 +25,27 @@ class NightScreen extends StatefulWidget {
   State<NightScreen> createState() => _NightScreenState();
 }
 
-class _NightScreenState extends State<NightScreen> {
-  late final Narrator narrator;
+class _NightScreenState extends PhaseState<NightScreen> {
+  static const Duration _witchesTime = Duration(seconds: 30);
+  static const Duration _constableTime = Duration(seconds: 15);
+
   _Step step = _Step.ready;
   Player? victim;
   Player? saved;
 
-  @override
-  void initState() {
-    super.initState();
-    narrator = context.read<Narrator>();
-  }
-
-  @override
-  void dispose() {
-    narrator.hush();
-    super.dispose();
-  }
-
   Future<void> start() async {
+    startWind();
     setState(() => step = _Step.closing);
     await narrator.sayAndPause(Line.closeEyes);
     if (!mounted) return;
     setState(() => step = _Step.witches);
     await narrator.say(Line.chooseVictim);
+    if (mounted && step == _Step.witches) setState(() => isTiming = true);
   }
 
   Future<void> finishWitches() async {
+    if (step != _Step.witches || victim == null) return;
+    isTiming = false;
     narrator.hush();
     if (!context.read<Game>().hasConstable) {
       return wakeEveryone(after: Line.witchesClose);
@@ -61,15 +56,19 @@ class _NightScreenState extends State<NightScreen> {
     if (!mounted) return;
     setState(() => step = _Step.constable);
     await narrator.say(Line.constableOpen);
+    if (mounted && step == _Step.constable) setState(() => isTiming = true);
   }
 
   Future<void> wakeEveryone({required Line after}) async {
+    if (step == _Step.waking) return;
+    isTiming = false;
     // Saved before anything is said, so that closing the app can't lose it.
     context.read<Game>().startConfessions(victim: victim!, saved: saved);
     narrator.hush();
     setState(() => step = _Step.waking);
     await narrator.sayAndPause(after);
     await narrator.say(Line.confess);
+    device.stopWind();
     if (!mounted) return;
     setState(() => step = _Step.ready);
   }
@@ -89,6 +88,7 @@ class _NightScreenState extends State<NightScreen> {
         title: 'Night',
         words: 'Lay this where everyone can reach it.',
         canLeave: true,
+        aboveButton: const WindSwitch(),
         button: PrintedButton(label: 'Begin', onPressed: start),
       ),
       _Step.closing => const PhasePage(
@@ -105,6 +105,12 @@ class _NightScreenState extends State<NightScreen> {
           picked: victim,
           color: Salem.darkBlood,
           onPick: (player) => setState(() => victim = player),
+        ),
+        aboveButton: Fuse(
+          key: const ValueKey('witches'),
+          time: _witchesTime,
+          isLit: isTiming,
+          onBurnt: finishWitches,
         ),
         button: PrintedButton(
           label: victim == null ? 'Choose together' : 'Kill ${victim!.name}',
@@ -127,8 +133,14 @@ class _NightScreenState extends State<NightScreen> {
           color: Salem.darkBrass,
           onPick: (player) => setState(() => saved = player),
         ),
-        // Works without a choice, so that the night can't get stuck if the
-        // Constable turns out to be gone.
+        // Works without a choice, and when time runs out, so that the night
+        // can't get stuck if the Constable turns out to be gone.
+        aboveButton: Fuse(
+          key: const ValueKey('constable'),
+          time: _constableTime,
+          isLit: isTiming,
+          onBurnt: () => wakeEveryone(after: Line.constableClose),
+        ),
         button: PrintedButton(
           label: saved == null ? 'Save nobody' : 'Save ${saved!.name}',
           color: saved == null ? null : Salem.darkBrass,

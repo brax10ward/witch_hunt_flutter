@@ -1,3 +1,4 @@
+import 'package:witch_hunt_flutter/device/device.dart';
 import 'package:witch_hunt_flutter/game/game_store.dart';
 import 'package:witch_hunt_flutter/narration/line.dart';
 import 'package:witch_hunt_flutter/narration/narrator.dart';
@@ -30,4 +31,25 @@ class SilentNarrator implements Narrator {
 
   @override
   Future<void> hush() async {}
+}
+
+class FakeDevice implements Device {
+  bool isWindy = false;
+  bool isAwake = false;
+  int gusts = 0;
+
+  @override
+  void startWind() {
+    isWindy = true;
+    gusts++;
+  }
+
+  @override
+  void stopWind() => isWindy = false;
+
+  @override
+  void keepAwake() => isAwake = true;
+
+  @override
+  void letSleep() => isAwake = false;
 }

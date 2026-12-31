@@ -2,14 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:witch_hunt_flutter/game/attack.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
+import 'package:witch_hunt_flutter/game/player.dart';
 import 'package:witch_hunt_flutter/look/backgrounds.dart';
 import 'package:witch_hunt_flutter/look/hourglass.dart';
+import 'package:witch_hunt_flutter/look/name_grid.dart';
 import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/roomy.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
+import 'package:witch_hunt_flutter/screens/verdict.dart';
 
-/// The time to confess, then what became of the victim.
+/// The time to confess. Everyone who does, or who has Asylum, is marked here,
+/// so that the game knows what becomes of the victim.
 class Confessions extends StatefulWidget {
   const Confessions({super.key, required this.attack});
 
@@ -42,13 +46,13 @@ class _ConfessionsState extends State<Confessions>
   }
 
   Future<void> showVerdict() async {
-    // From here on the verdict is asked for once, by whichever came first: the
+    // From here on the verdict is given once, by whichever came first: the
     // button or the end of the countdown.
     sand.stop();
     final bool? isKilled = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      barrierColor: const Color(0xD90E0C0A),
+      barrierColor: const Color(0xE60E0C0A),
       builder: (_) => Verdict(attack: widget.attack),
     );
     if (isKilled == null || !mounted) return;
@@ -65,11 +69,11 @@ class _ConfessionsState extends State<Confessions>
     return Parchment(
       child: Scaffold(
         body: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+          minimum: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Roomy(height: 540, child: Builder(builder: _page)),
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Roomy(height: 560, child: Builder(builder: _page)),
             ),
           ),
         ),
@@ -78,55 +82,80 @@ class _ConfessionsState extends State<Confessions>
   }
 
   Widget _page(BuildContext context) {
+    final Game game = context.read<Game>();
     final TextTheme text = Theme.of(context).textTheme;
-    final String? saved = widget.attack.saved?.name;
+    final Attack attack = widget.attack;
 
     return Column(
       children: [
-        const Spacer(),
-        Text('Confess', style: text.displayMedium),
+        Row(
+          children: [
+            AnimatedBuilder(
+              animation: sand,
+              builder: (_, _) => Column(
+                children: [
+                  Hourglass(left: 1 - sand.value, height: 124),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 84,
+                    child: Text(
+                      '${(Confessions.time.inSeconds * (1 - sand.value)).ceil()}',
+                      style: text.titleLarge,
+                      textAlign: TextAlign.center,
+                      semanticsLabel: 'Seconds left',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(child: Text('Confess', style: text.displayMedium)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Turn over one of your own Tryal cards, and you can’t be killed tonight.',
+                    style: text.bodyMedium!.copyWith(
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         const Print(Woodcut.ornament, height: 24, color: Salem.fadedInk),
-        const SizedBox(height: 6),
         Text(
-          'Turn over one of your own Tryal cards, and you can’t be killed tonight.',
-          style: text.bodyLarge!.copyWith(fontStyle: FontStyle.italic),
+          'Tap whoever confesses or has Asylum.',
+          style: text.bodyLarge,
           textAlign: TextAlign.center,
         ),
-        const Spacer(),
-        AnimatedBuilder(
-          animation: sand,
-          builder: (_, _) {
-            final int seconds = (Confessions.time.inSeconds * (1 - sand.value))
-                .ceil();
-            return Column(
-              children: [
-                Hourglass(left: 1 - sand.value, height: 210),
-                const SizedBox(height: 14),
-                Text(
-                  seconds == 1 ? '1 second' : '$seconds seconds',
-                  style: text.titleLarge,
-                ),
-              ],
-            );
-          },
-        ),
-        const Spacer(),
-        if (saved != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Print(Woodcut.gavel, height: 32),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text('$saved has the Gavel.', style: text.bodyLarge),
-              ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: NameGrid(
+            players: [
+              for (final Player player in game.players)
+                if (!player.isOut) player,
             ],
+            tallest: 66,
+            tile: (player) {
+              final bool isSpared = attack.spared.contains(player);
+              return _ConfessionSlip(
+                player: player,
+                isSpared: isSpared,
+                hasGavel: player == attack.saved,
+                onTap: () => game.setSpared(player, isSpared: !isSpared),
+              );
+            },
           ),
-        const SizedBox(height: 14),
-        PrintedButton(label: 'Everyone Has Confessed', onPressed: showVerdict),
+        ),
+        const SizedBox(height: 10),
+        PrintedButton(label: 'Turn Over the Kill Card', onPressed: showVerdict),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: Salem.ink),
-          onPressed: context.read<Game>().restartNight,
+          onPressed: game.restartNight,
           child: const Text('Start the night over'),
         ),
       ],
@@ -134,100 +163,71 @@ class _ConfessionsState extends State<Confessions>
   }
 }
 
-/// Turns over the Kill card. Closes with whether the victim died.
-class Verdict extends StatelessWidget {
-  const Verdict({super.key, required this.attack});
+/// A player's name, stamped once they're safe.
+class _ConfessionSlip extends StatelessWidget {
+  const _ConfessionSlip({
+    required this.player,
+    required this.isSpared,
+    required this.hasGavel,
+    required this.onTap,
+  });
 
-  final Attack attack;
+  final Player player;
+  final bool isSpared;
+  final bool hasGavel;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    void finish({required bool isKilled}) =>
-        Navigator.of(context).pop(isKilled);
+    final Color ink = isSpared ? Salem.slip : Salem.ink;
 
-    return PopScope(
-      canPop: false,
-      child: Theme(
-        data: Salem.dark,
-        child: Dialog(
-          backgroundColor: Salem.night,
-          insetPadding: const EdgeInsets.all(28),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(10)),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: CustomPaint(
-                  painter: const CardBorder(color: Salem.faintBone),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-                    child: Builder(
-                      builder: (context) => _card(context, finish),
+    return Semantics(
+      button: true,
+      selected: isSpared,
+      label: [
+        player.name,
+        if (isSpared) 'safe',
+        if (hasGavel) 'has the Gavel',
+      ].join(', '),
+      excludeSemantics: true,
+      child: Material(
+        color: isSpared ? Salem.fadedInk : Salem.slip,
+        elevation: 1.5,
+        shadowColor: const Color(0xFF3A2408),
+        child: InkWell(
+          onTap: onTap,
+          child: CustomPaint(
+            painter: CardBorder(
+              color: ink.withValues(alpha: .7),
+              corner: 6,
+              gap: 3,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        player.name,
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 24, color: ink),
+                      ),
                     ),
                   ),
-                ),
+                  if (hasGavel) Print(Woodcut.gavel, height: 28, color: ink),
+                  if (isSpared) ...[
+                    const SizedBox(width: 6),
+                    Icon(Icons.check, size: 24, color: ink),
+                  ],
+                ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _card(
-    BuildContext context,
-    void Function({required bool isKilled}) finish,
-  ) {
-    final TextTheme text = Theme.of(context).textTheme;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CandlelitPrint(
-          attack.stoppedByConstable ? Woodcut.gavel : Woodcut.skull,
-          height: 92,
-        ),
-        const SizedBox(height: 18),
-        Text(
-          'The Witches came for',
-          style: text.bodyLarge!.copyWith(fontStyle: FontStyle.italic),
-        ),
-        FittedBox(
-          child: Text(
-            attack.victim.name,
-            style: text.displayMedium!.copyWith(color: Salem.bone),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          attack.stoppedByConstable
-              ? 'The Constable’s Gavel saved them.'
-              : 'They live if they confessed or have Asylum.',
-          style: text.bodyLarge,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 22),
-        if (attack.stoppedByConstable)
-          PrintedButton(
-            label: 'Back to Town',
-            onPressed: () => finish(isKilled: false),
-          )
-        else ...[
-          PrintedButton(
-            label: 'They Are Dead',
-            color: Salem.darkBlood,
-            onPressed: () => finish(isKilled: true),
-          ),
-          const SizedBox(height: 10),
-          PrintedButton(
-            label: 'They Live',
-            onPressed: () => finish(isKilled: false),
-          ),
-        ],
-      ],
     );
   }
 }

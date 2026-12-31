@@ -14,6 +14,7 @@ class PhasePage extends StatelessWidget {
     required this.title,
     required this.words,
     this.choices,
+    this.aboveButton,
     this.button,
     this.canLeave = false,
   });
@@ -24,6 +25,9 @@ class PhasePage extends StatelessWidget {
 
   /// The players to choose from. Without them, the picture is large.
   final Widget? choices;
+
+  /// A setting, or the time that's left.
+  final Widget? aboveButton;
   final Widget? button;
   final bool canLeave;
 
@@ -87,7 +91,11 @@ class PhasePage extends StatelessWidget {
           ...heading,
           const SizedBox(height: 18),
           Expanded(child: choices),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+        ],
+        if (aboveButton case final Widget above) ...[
+          above,
+          const SizedBox(height: 10),
         ],
         // Keeps its place, so that the page doesn't jump between steps.
         ConstrainedBox(

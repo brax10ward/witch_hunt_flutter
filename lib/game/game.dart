@@ -21,6 +21,8 @@ class Game extends ChangeNotifier {
   bool _hasDawned = false;
   bool _hasConstable = true;
   ({int victim, int? saved})? _attack;
+  final Set<int> _spared = {};
+  bool _hasWind = true;
 
   /// Everyone in the game, including players who are out.
   List<Player> get players => List.unmodifiable(_players);
@@ -41,6 +43,16 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether wind plays while eyes are closed, to hide the sound of moving.
+  /// This is a preference, so a new game doesn't change it.
+  bool get hasWind => _hasWind;
+
+  set hasWind(bool value) {
+    if (value == _hasWind) return;
+    _hasWind = value;
+    _changed();
+  }
+
   int get livingCount => _players.where((player) => !player.isOut).length;
 
   /// The night that's waiting for a verdict, if there is one.
@@ -49,7 +61,14 @@ class Game extends ChangeNotifier {
     if (attack == null) return null;
     final victim = _find(attack.victim);
     if (victim == null) return null;
-    return Attack(victim: victim, saved: _find(attack.saved));
+    return Attack(
+      victim: victim,
+      saved: _find(attack.saved),
+      spared: {
+        for (final player in _players)
+          if (_spared.contains(player.id)) player,
+      },
+    );
   }
 
   /// Checks a name before it's added. Names must differ, because players pick
@@ -107,7 +126,17 @@ class Game extends ChangeNotifier {
   /// Records what was chosen at night, before anyone confesses.
   void startConfessions({required Player victim, Player? saved}) {
     _attack = (victim: victim.id, saved: saved?.id);
+    _spared.clear();
     _changed();
+  }
+
+  /// Notes that a player confessed or has Asylum, or takes that back.
+  void setSpared(Player player, {required bool isSpared}) {
+    if (_attack == null) return;
+    final bool isNew = isSpared
+        ? _spared.add(player.id)
+        : _spared.remove(player.id);
+    if (isNew) _changed();
   }
 
   /// Ends the night. [isKilled] is false if the victim had the Gavel, confessed
@@ -116,6 +145,7 @@ class Game extends ChangeNotifier {
     final victim = attack?.victim;
     if (victim != null && isKilled) _markOut(victim, isOut: true);
     _attack = null;
+    _spared.clear();
     _changed();
   }
 
@@ -123,6 +153,7 @@ class Game extends ChangeNotifier {
   void restartNight() {
     if (_attack == null) return;
     _attack = null;
+    _spared.clear();
     _changed();
   }
 
@@ -135,6 +166,7 @@ class Game extends ChangeNotifier {
     _hasDawned = false;
     _hasConstable = true;
     _attack = null;
+    _spared.clear();
     _changed();
   }
 
@@ -178,7 +210,12 @@ class Game extends ChangeNotifier {
     'dawned': _hasDawned,
     'constable': _hasConstable,
     if (_attack case final attack?)
-      'attack': {'victim': attack.victim, 'saved': attack.saved},
+      'attack': {
+        'victim': attack.victim,
+        'saved': attack.saved,
+        'spared': [..._spared],
+      },
+    'wind': _hasWind,
   });
 
   /// Opens the saved game. Starts a new one if there isn't one, or if it can't
@@ -219,10 +256,14 @@ class Game extends ChangeNotifier {
       _hasConstable = constable;
       // Games saved before this was added have only the Black Cat to go by.
       _hasDawned = json['dawned'] == true || blackCat != null;
+      _hasWind = json['wind'] != false;
       if (json case {
         'attack': {'victim': final int victim, 'saved': final int? saved},
       }) {
         _attack = (victim: victim, saved: saved);
+        if (json case {'attack': {'spared': final List<Object?> spared}}) {
+          _spared.addAll(spared.whereType<int>());
+        }
       }
     } else {
       throw const FormatException('Unexpected saved game');

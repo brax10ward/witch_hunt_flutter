@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:witch_hunt_flutter/device/device.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/game/game_store.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
           // Loading the recordings takes a moment, so it starts right away.
           lazy: false,
         ),
+        Provider(create: (_) => Device(), lazy: false),
         ChangeNotifierProvider.value(value: game),
       ],
       child: const WitchHunt(),

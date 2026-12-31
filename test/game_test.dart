@@ -81,6 +81,29 @@ void main() {
       expect(out(game), isEmpty);
     });
 
+    test('spares only a victim who confessed', () {
+      final game = gameWith(['Abigail', 'Giles']);
+      game.setSpared(game.players[1], isSpared: true);
+      game.startConfessions(victim: game.players[1]);
+      expect(game.attack!.isDeadly, isTrue, reason: 'too early to confess');
+
+      game.setSpared(game.players[0], isSpared: true);
+      expect(game.attack!.isDeadly, isTrue);
+      game.setSpared(game.players[1], isSpared: true);
+      expect(game.attack!.isDeadly, isFalse);
+      game.setSpared(game.players[1], isSpared: false);
+      expect(game.attack!.isDeadly, isTrue);
+    });
+
+    test('forgets confessions by the next night', () {
+      final game = gameWith(['Abigail', 'Giles']);
+      game.startConfessions(victim: game.players[1]);
+      game.setSpared(game.players[1], isSpared: true);
+      game.finishNight(isKilled: false);
+      game.startConfessions(victim: game.players[1]);
+      expect(game.attack!.isDeadly, isTrue);
+    });
+
     test('nobody saved is not the same as the victim saved', () {
       final game = gameWith(['Abigail', 'Giles']);
       game.startConfessions(victim: game.players[1]);
@@ -155,6 +178,9 @@ void main() {
       game.hasConstable = false;
       game.startConfessions(victim: game.players[1], saved: game.players[0]);
 
+      game.setSpared(game.players[1], isSpared: true);
+      game.hasWind = false;
+
       final restored = await Game.load(store);
       expect(restored.toJson(), game.toJson());
       expect(out(restored), ['Tituba']);
@@ -163,6 +189,8 @@ void main() {
       expect(restored.attack?.saved?.name, 'Abigail');
       expect(restored.hasConstable, isFalse);
       expect(restored.hasDawned, isTrue);
+      expect(restored.attack!.isDeadly, isFalse);
+      expect(restored.hasWind, isFalse);
 
       restored.addPlayer('Cotton');
       expect(restored.players.map((p) => p.id).toSet(), hasLength(4));

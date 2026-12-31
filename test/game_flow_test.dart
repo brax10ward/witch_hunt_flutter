@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:witch_hunt_flutter/device/device.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
+import 'package:witch_hunt_flutter/look/fuse.dart';
 import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/main.dart';
 import 'package:witch_hunt_flutter/narration/line.dart';
@@ -9,6 +11,7 @@ import 'package:witch_hunt_flutter/narration/narrator.dart';
 import 'package:witch_hunt_flutter/narration/pace.dart';
 import 'package:witch_hunt_flutter/screens/confessions.dart';
 import 'package:witch_hunt_flutter/screens/town_screen.dart';
+import 'package:witch_hunt_flutter/screens/verdict.dart';
 
 import 'fakes.dart';
 
@@ -31,6 +34,7 @@ class Table {
   final WidgetTester tester;
   final Game game;
   final SilentNarrator narrator = SilentNarrator();
+  final FakeDevice device = FakeDevice();
 
   static Future<Table> open(
     WidgetTester tester, {
@@ -52,6 +56,7 @@ class Table {
       MultiProvider(
         providers: [
           Provider<Narrator>.value(value: table.narrator),
+          Provider<Device>.value(value: table.device),
           ChangeNotifierProvider.value(value: table.game),
         ],
         child: const WitchHunt(),
@@ -87,6 +92,12 @@ class Table {
   }
 
   Future<void> beats(int count) => wait(beat * count);
+
+  /// Ends the confessions and waits for the Kill card to turn over.
+  Future<void> turnCard() async {
+    await tap('Turn Over the Kill Card');
+    await wait(const Duration(seconds: 2));
+  }
 
   /// Plays a night from the town up to the confessions.
   Future<void> playNight({required String victim, String? saved}) async {
@@ -189,11 +200,15 @@ void main() {
   });
 
   group('night', () {
-    testWidgets('runs from the kill to the town', (tester) async {
+    Future<Table> openTown(WidgetTester tester) async {
       final table = await Table.open(tester, hasDawned: true);
       await table.tap('Continue the Game');
-      await table.playNight(victim: 'Giles', saved: 'Abigail');
+      return table;
+    }
 
+    testWidgets('runs from the kill to the town', (tester) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Abigail');
       expect(table.narrator.said, [
         Line.closeEyes,
         Line.chooseVictim,
@@ -202,20 +217,79 @@ void main() {
         Line.constableClose,
         Line.confess,
       ]);
-      expect(find.text('Abigail has the Gavel.'), findsOneWidget);
-      expect(find.text('Giles'), findsNothing, reason: 'still a secret');
+      expect(find.byType(Verdict), findsNothing, reason: 'still a secret');
 
-      await table.tap('Everyone Has Confessed');
-      expect(find.text('Giles'), findsOneWidget);
-      await table.tap('They Are Dead');
+      await table.turnCard();
+      expect(find.text('is dead'), findsOneWidget);
+      await table.tap('Back to Town');
       expect(table.dead, ['Giles']);
       expect(find.byType(TownScreen), findsOneWidget);
       expect(find.text('Three living, one dead.'), findsOneWidget);
     });
 
+    testWidgets('spares a victim who confessed', (tester) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Abigail');
+      await table.tap('Tituba');
+      await table.tap('Giles');
+      await table.turnCard();
+      expect(find.text('They confessed, or have Asylum.'), findsOneWidget);
+      await table.tap('Back to Town');
+      expect(table.dead, isEmpty);
+    });
+
+    testWidgets('kills a victim whose confession was taken back', (
+      tester,
+    ) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Abigail');
+      await table.tap('Giles');
+      await table.tap('Giles');
+      await table.turnCard();
+      await table.tap('Back to Town');
+      expect(table.dead, ['Giles']);
+    });
+
+    testWidgets('spares a victim who has the Gavel', (tester) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Giles');
+      await table.turnCard();
+      expect(find.text('The Constable’s Gavel saved them.'), findsOneWidget);
+      await table.tap('Back to Town');
+      expect(table.dead, isEmpty);
+    });
+
+    testWidgets('lets the table correct the verdict', (tester) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Abigail');
+      await table.turnCard();
+      await table.tap('No, they live');
+      expect(find.text('lives'), findsOneWidget);
+      await table.tap('Back to Town');
+      expect(table.dead, isEmpty);
+    });
+
+    testWidgets('gives the verdict only once', (tester) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Abigail');
+      await table.turnCard();
+      await table.tap('Back to Town');
+      await table.wait(Confessions.time * 2);
+      expect(find.byType(Verdict), findsNothing);
+      expect(table.dead, ['Giles']);
+    });
+
+    testWidgets('gives the verdict when the sand runs out', (tester) async {
+      final table = await openTown(tester);
+      await table.playNight(victim: 'Giles', saved: 'Abigail');
+      await table.wait(Confessions.time * 2);
+      expect(find.byType(Verdict), findsOneWidget);
+      await table.tap('Back to Town');
+      expect(find.byType(TownScreen), findsOneWidget);
+    });
+
     testWidgets('needs a victim, and a choice can be undone', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
-      await table.tap('Continue the Game');
+      final table = await openTown(tester);
       await table.tap('Let Night Fall');
       await table.tap('Begin');
       await table.beats(1);
@@ -226,42 +300,41 @@ void main() {
       expect(table.canGoOn, isFalse);
     });
 
-    testWidgets('asks for the verdict only once', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
-      await table.tap('Continue the Game');
-      await table.playNight(victim: 'Giles', saved: 'Abigail');
-      await table.tap('Everyone Has Confessed');
-      await table.tap('They Are Dead');
-      await table.wait(Confessions.time * 2);
-      expect(find.byType(Verdict), findsNothing);
-      expect(table.dead, ['Giles']);
+    testWidgets('goes on by itself when time runs out', (tester) async {
+      final table = await openTown(tester);
+      await table.tap('Let Night Fall');
+      await table.tap('Begin');
+      await table.beats(1);
+      await table.wait(const Duration(seconds: 40));
+      expect(
+        find.text('Who dies tonight?'),
+        findsOneWidget,
+        reason: 'waits for a victim, however long it takes',
+      );
+
+      await table.tap('Giles');
+      await table.tap('Kill Giles');
+      await table.beats(1);
+      expect(find.byType(Fuse), findsOneWidget);
+      await table.wait(const Duration(seconds: 20));
+      await table.beats(2);
+      expect(find.byType(Confessions), findsOneWidget);
+      expect(table.game.attack?.saved, isNull);
     });
 
-    testWidgets('asks by itself when the sand runs out', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
-      await table.tap('Continue the Game');
-      await table.playNight(victim: 'Giles', saved: 'Abigail');
-      await table.wait(Confessions.time * 2);
-      expect(find.byType(Verdict), findsOneWidget);
-      await table.tap('They Live');
-      expect(table.dead, isEmpty);
-      expect(find.byType(TownScreen), findsOneWidget);
-    });
-
-    testWidgets('knows when the Constable saved the victim', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
-      await table.tap('Continue the Game');
-      await table.playNight(victim: 'Giles', saved: 'Giles');
-      await table.tap('Everyone Has Confessed');
-      expect(find.text('The Constable’s Gavel saved them.'), findsOneWidget);
-      expect(find.text('They Are Dead'), findsNothing);
-      await table.tap('Back to Town');
-      expect(table.dead, isEmpty);
+    testWidgets('uses the choice made when time runs out', (tester) async {
+      final table = await openTown(tester);
+      await table.tap('Let Night Fall');
+      await table.tap('Begin');
+      await table.beats(1);
+      await table.tap('Giles');
+      await table.wait(const Duration(seconds: 32));
+      await table.beats(1);
+      expect(table.narrator.said, contains(Line.constableOpen));
     });
 
     testWidgets('skips the Constable once the card is out', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
-      await table.tap('Continue the Game');
+      final table = await openTown(tester);
       await tester.tap(find.byType(Switch));
       await table.playNight(victim: 'Giles');
       expect(table.narrator.said, [
@@ -270,13 +343,12 @@ void main() {
         Line.witchesClose,
         Line.confess,
       ]);
-      expect(find.textContaining('Gavel'), findsNothing);
     });
 
     testWidgets('leaves dead players out of the choices', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
+      final table = await openTown(tester);
       table.game.setOut(table.game.players[1], isOut: true);
-      await table.tap('Continue the Game');
+      await table.wait();
       await table.tap('Let Night Fall');
       await table.tap('Begin');
       await table.beats(1);
@@ -290,16 +362,50 @@ void main() {
       four.forEach(game.addPlayer);
       game.finishDawn(game.players[2]);
       game.startConfessions(victim: game.players[1], saved: game.players[0]);
+      game.setSpared(game.players[1], isSpared: true);
 
       final table = await Table.open(tester, game: await Game.load(store));
       await table.tap('Finish the Night');
-      await table.tap('Everyone Has Confessed');
-      expect(find.text('Giles'), findsOneWidget);
+      await table.turnCard();
+      expect(find.text('They confessed, or have Asylum.'), findsOneWidget);
+    });
+
+    testWidgets('plays wind only while eyes are closed', (tester) async {
+      final table = await openTown(tester);
+      expect(table.device.isAwake, isFalse);
+      await table.tap('Let Night Fall');
+      expect(table.device.isAwake, isTrue);
+      expect(table.device.isWindy, isFalse);
+      await table.tap('Begin');
+      expect(table.device.isWindy, isTrue);
+      await table.beats(1);
+      await table.tap('Giles');
+      await table.tap('Kill Giles');
+      await table.beats(1);
+      await table.tap('Save nobody');
+      expect(table.device.isWindy, isTrue);
+      await table.beats(1);
+      expect(find.byType(Confessions), findsOneWidget);
+      expect(table.device.isWindy, isFalse);
+      expect(table.device.isAwake, isTrue);
+      await table.turnCard();
+      await table.tap('Back to Town');
+      expect(table.device.isAwake, isFalse);
+    });
+
+    testWidgets('is quiet when the wind is turned off', (tester) async {
+      final table = await openTown(tester);
+      await table.tap('Let Night Fall');
+      await tester.tap(find.byType(Switch));
+      await table.wait();
+      await table.tap('Begin');
+      expect(table.device.gusts, 0);
+      expect(table.game.hasWind, isFalse);
+      await table.beats(1);
     });
 
     testWidgets('can be left while a line is being said', (tester) async {
-      final table = await Table.open(tester, hasDawned: true);
-      await table.tap('Continue the Game');
+      final table = await openTown(tester);
       await table.tap('Let Night Fall');
       await tester.tap(find.text('Begin'));
       await tester.pump();
@@ -307,6 +413,8 @@ void main() {
       await table.beats(3);
       expect(tester.takeException(), isNull);
       expect(table.game.attack, isNull);
+      expect(table.device.isWindy, isFalse);
+      expect(table.device.isAwake, isFalse);
     });
   });
 
@@ -322,6 +430,46 @@ void main() {
     expect(table.dead, isEmpty);
     expect(find.text('Begin the Dawn'), findsOneWidget);
   });
+
+  for (final int count in const [4, 7, 12]) {
+    testWidgets('a whole game works with $count players', (tester) async {
+      final table = await Table.open(tester, players: [...twelve.take(count)]);
+      await table.tap('Continue the Game');
+      await table.tap('Begin the Dawn');
+      await table.tap('Begin');
+      await table.beats(1);
+      await table.tap(twelve[1]);
+      await table.tap('Give to ${twelve[1]}');
+      await table.beats(1);
+      await table.tap('To the Town');
+
+      // Every night someone dies, until two are left. The Constable is revealed
+      // after the first night, and someone confesses on the second.
+      final expected = <String>[];
+      for (var night = 1; table.game.livingCount > 2; night++) {
+        final living = [
+          for (final player in table.game.players)
+            if (!player.isOut) player.name,
+        ];
+        await table.playNight(
+          victim: living.last,
+          saved: night == 1 ? living.first : null,
+        );
+        final bool confesses = night == 2;
+        if (confesses) await table.tap(living.last);
+        await table.turnCard();
+        await table.tap('Back to Town');
+        if (!confesses) expected.insert(0, living.last);
+        if (night == 1) {
+          await tester.tap(find.byType(Switch));
+          await table.wait();
+        }
+        expect(table.dead, expected, reason: 'night $night');
+      }
+      expect(table.dead, hasLength(count - 2));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // Overflowing text fails a test, so these also check that everything fits.
   for (final (String device, Size size, List<String> players) in [
@@ -340,8 +488,9 @@ void main() {
       );
       await table.tap('Continue the Game');
       await table.playNight(victim: 'Giles', saved: 'Abigail');
-      await table.tap('Everyone Has Confessed');
-      await table.tap('They Are Dead');
+      await table.tap('Tituba');
+      await table.turnCard();
+      await table.tap('Back to Town');
       expect(tester.takeException(), isNull);
       expect(table.dead, ['Giles']);
     });
