@@ -62,49 +62,52 @@ class _VerdictPageState extends State<VerdictPage>
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: Salem.dark,
-      child: Scaffold(
-        backgroundColor: Salem.night,
-        body: SafeArea(
-          minimum: const EdgeInsets.all(28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: SingleChildScrollView(
-                child: AnimatedBuilder(
-                  animation: _angle,
-                  // Built once, so that both sides of the card are the same size.
-                  child: _Card(child: Builder(builder: _face)),
-                  builder: (_, face) {
-                    final bool isFaceDown = _angle.value > pi / 2;
-                    return Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, .0011)
-                        ..rotateY(_angle.value),
-                      child: Stack(
-                        children: [
-                          Visibility.maintain(
-                            visible: !isFaceDown,
-                            child: face!,
-                          ),
-                          if (isFaceDown)
-                            const Positioned.fill(
-                              child: _Card(
-                                child: Center(
-                                  child: Print(
-                                    Woodcut.moon,
-                                    height: 120,
-                                    color: Salem.faintBone,
+    return AnnotatedRegion(
+      value: Salem.nightStatusBar,
+      child: Theme(
+        data: Salem.dark,
+        child: Scaffold(
+          backgroundColor: Salem.night,
+          body: SafeArea(
+            minimum: const EdgeInsets.all(28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: SingleChildScrollView(
+                  child: AnimatedBuilder(
+                    animation: _angle,
+                    // Built once, so that both sides of the card are the same size.
+                    child: _Card(child: Builder(builder: _face)),
+                    builder: (_, face) {
+                      final bool isFaceDown = _angle.value > pi / 2;
+                      return Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, .0011)
+                          ..rotateY(_angle.value),
+                        child: Stack(
+                          children: [
+                            Visibility.maintain(
+                              visible: !isFaceDown,
+                              child: face!,
+                            ),
+                            if (isFaceDown)
+                              const Positioned.fill(
+                                child: _Card(
+                                  child: Center(
+                                    child: Print(
+                                      Woodcut.moon,
+                                      height: 120,
+                                      color: Salem.faintBone,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

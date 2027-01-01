@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The colours of the game: paper and ink by day, black card and candlelight
@@ -6,6 +7,9 @@ abstract final class Salem {
   static const Color ink = Color(0xFF1E1610);
   static const Color fadedInk = Color(0xFF6B5638);
   static const Color parchment = Color(0xFFE4D2A8);
+
+  /// How the top of a page of parchment looks, for the status bar above it.
+  static const Color parchmentEdge = Color(0xFFA08458);
   static const Color slip = Color(0xFFF1E5C6);
   static const Color blood = Color(0xFF7C1D16);
 
@@ -19,6 +23,12 @@ abstract final class Salem {
   static const Color faintBone = Color(0xFF6E6555);
   static const Color darkBlood = Color(0xFF5E1712);
   static const Color darkBrass = Color(0xFF4E3B16);
+
+  static const SystemUiOverlayStyle nightStatusBar = SystemUiOverlayStyle(
+    statusBarColor: night,
+    statusBarBrightness: Brightness.dark,
+    statusBarIconBrightness: Brightness.light,
+  );
 
   static const String text = 'Fell';
   static const String capitals = 'Fell SC';

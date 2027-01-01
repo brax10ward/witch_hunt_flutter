@@ -38,44 +38,47 @@ class _CoverScreenState extends State<CoverScreen> {
     final Size size = MediaQuery.sizeOf(context);
     final bool isWide = size.width > size.height * 1.15;
 
-    return Theme(
-      data: Salem.dark,
-      child: Scaffold(
-        backgroundColor: Salem.night,
-        body: isWide
-            ? Row(
-                children: [
-                  Expanded(child: _picture(const Alignment(0, -.35))),
-                  Expanded(child: _words(context, isWide: true)),
-                ],
-              )
-            : Stack(
-                fit: StackFit.expand,
-                children: [
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: FractionallySizedBox(
-                      // Squarer screens need the full height to show the whole moon.
-                      heightFactor: size.aspectRatio > .6 ? 1 : .86,
-                      widthFactor: 1,
-                      child: DecoratedBox(
-                        position: DecorationPosition.foreground,
-                        // Fades the sky into the space behind the title.
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Salem.night, Color(0x000E0C0A)],
-                            stops: [0, .16],
+    return AnnotatedRegion(
+      value: Salem.nightStatusBar,
+      child: Theme(
+        data: Salem.dark,
+        child: Scaffold(
+          backgroundColor: Salem.night,
+          body: isWide
+              ? Row(
+                  children: [
+                    Expanded(child: _picture(const Alignment(0, -.35))),
+                    Expanded(child: _words(context, isWide: true)),
+                  ],
+                )
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        // Squarer screens need the full height to show the whole moon.
+                        heightFactor: size.aspectRatio > .6 ? 1 : .86,
+                        widthFactor: 1,
+                        child: DecoratedBox(
+                          position: DecorationPosition.foreground,
+                          // Fades the sky into the space behind the title.
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Salem.night, Color(0x000E0C0A)],
+                              stops: [0, .16],
+                            ),
                           ),
+                          child: _picture(Alignment.bottomCenter),
                         ),
-                        child: _picture(Alignment.bottomCenter),
                       ),
                     ),
-                  ),
-                  _words(context, isWide: false),
-                ],
-              ),
+                    _words(context, isWide: false),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -178,7 +181,8 @@ class _CoverScreenState extends State<CoverScreen> {
             onPressed: () async {
               final bool? isSure = await showDialog<bool>(
                 context: context,
-                builder: (_) => const _NewGameDialog(),
+                builder: (_) =>
+                    Theme(data: Salem.dark, child: const _NewGameDialog()),
               );
               if (isSure != true || !context.mounted) return;
               game.reset();

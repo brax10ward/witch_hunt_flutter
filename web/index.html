@@ -14,7 +14,8 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- Not "black-translucent": iOS 26 and later blur the top of the page under it. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Witch Hunt">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -26,6 +27,19 @@
 
   <style>
     html, body { margin: 0; height: 100%; background: #0e0c0a; }
+    /* Installed on an iPhone. Icons added while the status bar style was
+       "black-translucent" start one status bar too short, and only grow to the
+       whole screen if the page asks for it (WebKit bug 313800). */
+    html.installed { height: min(100vh, calc(100dvh + env(safe-area-inset-top))); }
+    /* iOS colours the status bar like a fixed strip at the top of the page, if
+       there is one, and blurs the page there if not. The strip needs the colour
+       and more than 10px, but it doesn't have to be seen. */
+    #status-bar { display: none; }
+    .installed #status-bar {
+      display: block; position: fixed; inset: 0 0 auto; height: 12px; z-index: 1;
+      background: #0e0c0a; -webkit-background-clip: text; background-clip: text;
+      pointer-events: none;
+    }
     #loading {
       position: fixed; inset: 0; display: grid; place-content: center;
       color: #b3a78e; font: italic 20px Georgia, serif; text-align: center;
@@ -35,6 +49,7 @@
   </style>
 </head>
 <body>
+  <div id="status-bar" aria-hidden="true"></div>
   <div id="loading">Lighting the candles…</div>
   <script>
     window.addEventListener('flutter-first-frame', () => {
@@ -42,6 +57,17 @@
       loading.classList.add('done');
       setTimeout(() => loading.remove(), 600);
     });
+  </script>
+  <script>
+    // Only iPhones and iPads have this, and only in an app on the Home Screen.
+    if (navigator.standalone) {
+      document.documentElement.classList.add('installed');
+      // Flutter puts the colour that each page wants here.
+      new MutationObserver(() => {
+        const theme = document.getElementById('flutterweb-theme');
+        if (theme) document.getElementById('status-bar').style.backgroundColor = theme.content;
+      }).observe(document.head, { childList: true, subtree: true, attributeFilter: ['content'] });
+    }
   </script>
   <script src="flutter_bootstrap.js" async></script>
   <script>

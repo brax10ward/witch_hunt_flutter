@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:witch_hunt_flutter/game/game.dart';
 import 'package:witch_hunt_flutter/look/fuse.dart';
 import 'package:witch_hunt_flutter/look/printed_button.dart';
+import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/main.dart';
 import 'package:witch_hunt_flutter/narration/line.dart';
 import 'package:witch_hunt_flutter/narration/pace.dart';
@@ -143,6 +145,16 @@ void main() {
     expect(find.text('Deal five Tryal cards to each player'), findsOneWidget);
     expect(find.text('18 Not a Witch, 1 Witch, 1 Constable'), findsOneWidget);
     expect(find.text('Begin the Dawn'), findsOneWidget);
+  });
+
+  testWidgets('the status bar matches each page', (tester) async {
+    final table = await Table.open(tester, hasDawned: true);
+    Color? colour() => SystemChrome.latestStyle?.statusBarColor;
+    expect(colour(), Salem.night);
+    await table.tap('Continue the Game');
+    expect(colour(), Salem.parchmentEdge);
+    await table.tap('Let Night Fall');
+    expect(colour(), Salem.night);
   });
 
   group('the town', () {

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 
@@ -15,6 +16,11 @@ class Parchment extends StatelessWidget {
         color: Salem.parchment,
         texture: 'parchment',
         edge: const Color(0x8C5A3A14),
+        statusBar: const SystemUiOverlayStyle(
+          statusBarColor: Salem.parchmentEdge,
+          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.dark,
+        ),
         child: child,
       ),
     );
@@ -35,6 +41,7 @@ class BlackCard extends StatelessWidget {
         color: Salem.night,
         texture: 'card',
         edge: const Color(0xB3000000),
+        statusBar: Salem.nightStatusBar,
         child: SafeArea(
           minimum: const EdgeInsets.all(12),
           child: CustomPaint(
@@ -52,12 +59,14 @@ class _Stock extends StatelessWidget {
     required this.color,
     required this.texture,
     required this.edge,
+    required this.statusBar,
     required this.child,
   });
 
   final Color color;
   final String texture;
   final Color edge;
+  final SystemUiOverlayStyle statusBar;
   final Widget child;
 
   @override
@@ -79,7 +88,7 @@ class _Stock extends StatelessWidget {
             stops: const [0, .62, 1],
           ),
         ),
-        child: child,
+        child: AnnotatedRegion(value: statusBar, child: child),
       ),
     );
   }
