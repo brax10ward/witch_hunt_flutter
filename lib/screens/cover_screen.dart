@@ -5,6 +5,7 @@ import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
 import 'package:witch_hunt_flutter/screens/join_screen.dart';
+import 'package:witch_hunt_flutter/screens/new_game.dart';
 import 'package:witch_hunt_flutter/screens/players_screen.dart';
 import 'package:witch_hunt_flutter/screens/table_screen.dart';
 import 'package:witch_hunt_flutter/table/host_table.dart';
@@ -179,13 +180,7 @@ class _CoverScreenState extends State<CoverScreen> {
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Salem.dimBone),
             onPressed: () async {
-              final bool? isSure = await showDialog<bool>(
-                context: context,
-                builder: (_) =>
-                    Theme(data: Salem.dark, child: const _NewGameDialog()),
-              );
-              if (isSure != true || !context.mounted) return;
-              game.reset();
+              if (!await startNewGame(context)) return;
               open(TableScreen.routeName);
             },
             child: const Text('Start a new game'),
@@ -194,32 +189,5 @@ class _CoverScreenState extends State<CoverScreen> {
         ],
       ),
     ];
-  }
-}
-
-class _NewGameDialog extends StatelessWidget {
-  const _NewGameDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Salem.nightTile,
-      icon: const Print(Woodcut.moon, height: 44, color: Salem.dimBone),
-      title: const Text('Start a new game?'),
-      content: const Text(
-        'The players stay. Deaths, the Black Cat and any unfinished night are cleared.',
-        textAlign: TextAlign.center,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep playing'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('New game'),
-        ),
-      ],
-    );
   }
 }

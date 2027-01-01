@@ -446,6 +446,25 @@ void main() {
     expect(find.text('Begin the Dawn'), findsOneWidget);
   });
 
+  testWidgets('a new game can be started from the town', (tester) async {
+    final table = await Table.open(tester, hasDawned: true);
+    await table.tap('Continue the Game');
+    table.game.setOut(table.game.players[1], isOut: true);
+    await table.wait();
+
+    await table.tap('Start a new game');
+    await table.tap('Keep playing');
+    expect(table.dead, ['Giles']);
+
+    await table.tap('Start a new game');
+    await table.tap('New game');
+    expect(table.dead, isEmpty);
+    expect(table.game.players, hasLength(4));
+    expect(find.text('Begin the Dawn'), findsOneWidget);
+    // There's nothing to start over yet.
+    expect(find.text('Start a new game'), findsNothing);
+  });
+
   for (final int count in const [4, 7, 12]) {
     testWidgets('a whole game works with $count players', (tester) async {
       final table = await Table.open(tester, players: [...twelve.take(count)]);
