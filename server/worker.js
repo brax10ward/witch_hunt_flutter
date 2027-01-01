@@ -32,6 +32,12 @@ function randomText(length, letters) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Working offline and keeping the screen on need a secure page. Only
+    // Cloudflare sets cf, so this leaves dev.mjs alone.
+    if (request.cf && url.protocol === 'http:') {
+      url.protocol = 'https:';
+      return Response.redirect(url.href, 301);
+    }
     const [, root, code, ...rest] = url.pathname.split('/');
     if (request.method === 'GET' && code === undefined && CODE.test(root.toUpperCase())) {
       return Response.redirect(`${url.origin}/#/join/${root.toUpperCase()}`, 302);

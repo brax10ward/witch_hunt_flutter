@@ -134,7 +134,11 @@ def main():
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": "2026-12-01",
-        "assets": {"jwt": upload_assets(account, token), "config": {"html_handling": "auto-trailing-slash"}},
+        "assets": {"jwt": upload_assets(account, token), "config": {
+            "html_handling": "auto-trailing-slash",
+            # The worker sees these first, to send http visitors to https.
+            "run_worker_first": ["/", "/index.html"],
+        }},
         "bindings": [
             {"type": "assets", "name": "ASSETS"},
             {"type": "durable_object_namespace", "name": "TABLES", "class_name": "Table"},
