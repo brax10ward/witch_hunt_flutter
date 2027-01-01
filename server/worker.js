@@ -29,6 +29,14 @@ function randomText(length, letters) {
   return Array.from(bytes, (byte) => letters[byte % letters.length]).join('');
 }
 
+// Cloudflare adds a script to pages unless they say no-transform. The offline
+// copy checks every file, so it would refuse a page that isn't as it was built.
+function unchanged(response) {
+  const copy = new Response(response.body, response);
+  copy.headers.set('cache-control', `${response.headers.get('cache-control') ?? 'no-cache'}, no-transform`);
+  return copy;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -42,7 +50,7 @@ export default {
     if (request.method === 'GET' && code === undefined && CODE.test(root.toUpperCase())) {
       return Response.redirect(`${url.origin}/#/join/${root.toUpperCase()}`, 302);
     }
-    if (root !== 'tables') return env.ASSETS ? env.ASSETS.fetch(request) : json({ error: 'not found' }, 404);
+    if (root !== 'tables') return env.ASSETS ? unchanged(await env.ASSETS.fetch(request)) : json({ error: 'not found' }, 404);
 
     // Only this site's own pages may open and join tables.
     const origin = request.headers.get('origin');
