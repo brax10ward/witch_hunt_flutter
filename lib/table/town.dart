@@ -27,6 +27,9 @@ class Town {
 
   int get livingCount => players.where((player) => !player.isOut).length;
 
+  /// Whether anything has happened that a new game would clear.
+  bool get hasBegun => hasDawned || livingCount < players.length;
+
   Player? find(int? id) {
     for (final player in players) {
       if (player.id == id) return player;

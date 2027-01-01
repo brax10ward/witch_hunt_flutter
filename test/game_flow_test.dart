@@ -452,17 +452,18 @@ void main() {
     table.game.setOut(table.game.players[1], isOut: true);
     await table.wait();
 
-    await table.tap('Start a new game');
+    await table.tap('New game');
     await table.tap('Keep playing');
     expect(table.dead, ['Giles']);
 
-    await table.tap('Start a new game');
+    await table.tap('New game');
+    // The button in the question, not the one in the toolbar.
     await table.tap('New game');
     expect(table.dead, isEmpty);
     expect(table.game.players, hasLength(4));
     expect(find.text('Begin the Dawn'), findsOneWidget);
     // There's nothing to start over yet.
-    expect(find.text('Start a new game'), findsNothing);
+    expect(find.text('New game'), findsNothing);
   });
 
   for (final int count in const [4, 7, 12]) {

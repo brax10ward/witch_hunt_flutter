@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
 import 'package:witch_hunt_flutter/pages/scene_pages.dart';
 import 'package:witch_hunt_flutter/pages/town_page.dart';
+import 'package:witch_hunt_flutter/screens/new_game.dart';
 import 'package:witch_hunt_flutter/screens/phones_screen.dart';
 import 'package:witch_hunt_flutter/screens/players_screen.dart';
 import 'package:witch_hunt_flutter/screens/rules_screen.dart';
@@ -37,6 +38,12 @@ class TableScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           const Spacer(),
+          if (table.town.hasBegun)
+            Corner(
+              cut: Woodcut.sun,
+              label: 'New game',
+              onPressed: () => startNewGame(context),
+            ),
           Corner(
             cut: Woodcut.bell,
             label: switch (phones.present.length) {

@@ -9,7 +9,6 @@ import 'package:witch_hunt_flutter/look/printed_button.dart';
 import 'package:witch_hunt_flutter/look/roomy.dart';
 import 'package:witch_hunt_flutter/look/salem.dart';
 import 'package:witch_hunt_flutter/look/woodcut.dart';
-import 'package:witch_hunt_flutter/screens/new_game.dart';
 import 'package:witch_hunt_flutter/screens/players_screen.dart';
 import 'package:witch_hunt_flutter/table/game_table.dart';
 import 'package:witch_hunt_flutter/table/host_table.dart';
@@ -66,7 +65,7 @@ class TownPage extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Roomy(height: 520, child: Builder(builder: _page)),
+              child: Roomy(height: 480, child: Builder(builder: _page)),
             ),
           ),
         ),
@@ -81,7 +80,16 @@ class TownPage extends StatelessWidget {
 
     return Column(
       children: [
-        Row(children: corners),
+        // As wide as the page, or shrunk to fit if the corners need more.
+        LayoutBuilder(
+          builder: (_, space) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: space.maxWidth),
+              child: IntrinsicWidth(child: Row(children: corners)),
+            ),
+          ),
+        ),
         FittedBox(child: Text('The Town of Salem', style: text.displaySmall)),
         const Print(Woodcut.ornament, height: 24, color: Salem.fadedInk),
         Text(
@@ -117,14 +125,8 @@ class TownPage extends StatelessWidget {
         const SizedBox(height: 12),
         if (host == null)
           _WhatNext(town: town, me: table.me)
-        else ...[
+        else
           _next(context, host, town),
-          if (town.hasDawned || town.livingCount < town.players.length)
-            TextButton(
-              onPressed: () => startNewGame(context),
-              child: const Text('Start a new game'),
-            ),
-        ],
       ],
     );
   }
